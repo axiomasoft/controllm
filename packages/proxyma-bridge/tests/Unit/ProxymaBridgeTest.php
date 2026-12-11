@@ -377,7 +377,7 @@ it('enforces single-use, maps outcomes, and propagates provedNotSent on Dispatch
             ->and($e->transportAttemptId)->toBe($physicalCallId);
     }
 
-    // Cancelled without metrics maps to cancelledBeforeDispatch = true
+    // Cancelled without metrics maps to Deadline + cancelledBeforeDispatch = true -> hasPositivePreSendProof() = true (S-2)
     $authorized3 = makeAuthorizedWireRequest($wire, $physicalCallId, $futureNs);
     $sink->throwExpired = false;
     $sink->nextResult = AttemptResult::failed(TransportFailure::Cancelled);
@@ -391,8 +391,29 @@ it('enforces single-use, maps outcomes, and propagates provedNotSent on Dispatch
         connection: 'sqlite',
     );
     $cancelledOutcome = $cancelledTransport->sendOnce($wire);
-    expect($cancelledOutcome->failure)->toBe(ProviderTransportFailure::Interrupted)
-        ->and($cancelledOutcome->cancelledBeforeDispatch)->toBeTrue();
+    expect($cancelledOutcome->failure)->toBe(ProviderTransportFailure::Deadline)
+        ->and($cancelledOutcome->cancelledBeforeDispatch)->toBeTrue()
+        ->and($cancelledOutcome->hasPositivePreSendProof())->toBeTrue();
+
+    // Cancelled WITH metrics must fail closed on pre-send proof (S-2)
+    $authorized4 = makeAuthorizedWireRequest($wire, $physicalCallId, $futureNs);
+    $sink->nextResult = AttemptResult::failed(
+        failure: TransportFailure::Cancelled,
+        metrics: new TransportMetrics(dnsLookupMs: 1, connectMs: 2, tlsHandshakeMs: 3, firstByteMs: 0, totalMs: 5),
+    );
+    $cancelledAfterMetricsTransport = new ProxymaPreparedTransport(
+        request: $authorized4,
+        expected: $wire,
+        physicalCallId: $physicalCallId,
+        latestStartNs: $futureNs,
+        sink: $sink,
+        canStart: static fn (): bool => true,
+        connection: 'sqlite',
+    );
+    $cancelledAfterMetricsOutcome = $cancelledAfterMetricsTransport->sendOnce($wire);
+    expect($cancelledAfterMetricsOutcome->failure)->toBe(ProviderTransportFailure::Deadline)
+        ->and($cancelledAfterMetricsOutcome->cancelledBeforeDispatch)->toBeFalse()
+        ->and($cancelledAfterMetricsOutcome->hasPositivePreSendProof())->toBeFalse();
 });
 
 it('routes OpenAI costs and AgentHub requests through OutboundClient', function (): void {

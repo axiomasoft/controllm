@@ -379,6 +379,27 @@ it('supports custom 5-char and 8-char table prefixes and idempotent ControLlmCat
             expect($exists)->toBeTrue("Expected table {$tableName} ({$noun}) to exist");
         }
 
+        if ($prefix === 'abcdefg_') {
+            $truncatedConstraints = $this->db->select(
+                "SELECT c.conname, t.relname
+                 FROM pg_constraint c
+                 JOIN pg_class t ON t.oid = c.conrelid
+                 JOIN pg_namespace n ON n.oid = t.relnamespace
+                 WHERE n.nspname = current_schema()
+                   AND t.relname LIKE 'abcdefg\_%' ESCAPE '\'
+                   AND octet_length(c.conname) >= 63",
+            );
+            $truncatedIndexes = $this->db->select(
+                "SELECT indexname, tablename
+                 FROM pg_indexes
+                 WHERE schemaname = current_schema()
+                   AND tablename LIKE 'abcdefg\_%' ESCAPE '\'
+                   AND octet_length(indexname) >= 63",
+            );
+            expect($truncatedConstraints)->toBe([])
+                ->and($truncatedIndexes)->toBe([]);
+        }
+
         (new ControLlmCatalogSeeder)->run();
         $firstProviders = Provider::on('pgsql')->count();
         $firstModels = LlmModel::on('pgsql')->count();

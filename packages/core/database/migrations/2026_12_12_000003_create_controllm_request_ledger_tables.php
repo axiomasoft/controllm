@@ -47,7 +47,7 @@ CREATE TABLE {$budgetPeriods} (
     reserved numeric(24,8) NOT NULL DEFAULT 0 CHECK (reserved >= 0),
     CHECK (period_end > period_start),
     CHECK (spent + reserved <= cap),
-    UNIQUE (account_id, currency, period_start, period_end),
+    CONSTRAINT {$pv}budget_periods_acct_cur_win_uq UNIQUE (account_id, currency, period_start, period_end),
     FOREIGN KEY (account_id, currency) REFERENCES {$budgetAccounts}(account_id, currency)
 );
 
@@ -133,7 +133,7 @@ CREATE TABLE {$reservations} (
     state text NOT NULL,
     settled_amount numeric(24,8) NULL,
     pricing_snapshot jsonb NOT NULL,
-    pricing_snapshot_schema_version smallint NOT NULL CHECK (pricing_snapshot_schema_version >= 1),
+    pricing_snapshot_schema_version smallint NOT NULL CONSTRAINT {$pv}budget_res_pricing_ver_check CHECK (pricing_snapshot_schema_version >= 1),
     CHECK ((state = 'settled') = (settled_amount IS NOT NULL)),
     CHECK (settled_amount BETWEEN 0 AND upper_bound),
     UNIQUE (id, operation_id)

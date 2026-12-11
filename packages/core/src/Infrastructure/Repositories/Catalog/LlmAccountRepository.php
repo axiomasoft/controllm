@@ -6,6 +6,7 @@ namespace ControLlm\Infrastructure\Repositories\Catalog;
 
 use Carbon\CarbonImmutable;
 use ControLlm\Configuration\ControLlmOptions;
+use ControLlm\Database\SchemaTables;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection;
@@ -274,9 +275,11 @@ final readonly class LlmAccountRepository
 
     public function reactivateAccount(string $accountId, string $actor, string $reason): LlmAccount
     {
+        $db = $this->db();
         $connection = $this->options->connection;
+        $budgetAccountsTable = SchemaTables::table('budget_accounts', $db);
 
-        return $this->db()->transaction(static function () use ($connection, $accountId, $actor, $reason): LlmAccount {
+        return $db->transaction(static function () use ($db, $connection, $budgetAccountsTable, $accountId, $actor, $reason): LlmAccount {
             $reactivateQuery = LlmAccount::on($connection);
             $reactivateQuery->getQuery()->lockForUpdate();
             /** @var LlmAccount $account */
@@ -297,9 +300,18 @@ final readonly class LlmAccountRepository
             $account->cooldown_until = null;
             $account->locally_enabled = true;
             $account->status = 'active';
+            $cleanActor = trim($actor) !== '' ? trim($actor) : 'system:activate_llm_account';
             $cleanReason = trim($reason) !== '' ? trim($reason) : 'manual_activation';
-            $account->status_reason = sprintf('Activated by %s: %s', $actor, $cleanReason);
+            $account->status_reason = sprintf('Activated by %s: %s', $cleanActor, $cleanReason);
             $account->save();
+
+            if (trim($account->budget_account_id) !== '') {
+                $db->insert(
+                    "INSERT INTO {$budgetAccountsTable} (account_id, currency, unknown_count_threshold, policy_actor, policy_reason)
+                     VALUES (?, ?, 1, ?, ?) ON CONFLICT DO NOTHING",
+                    [trim($account->budget_account_id), 'USD', $cleanActor, $cleanReason],
+                );
+            }
 
             return $account;
         });

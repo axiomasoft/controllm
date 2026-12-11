@@ -30,6 +30,7 @@ use ControLlm\Domain\Dto\Routing\TargetCandidate;
 use ControLlm\Domain\Dto\Routing\TargetSelectionRequest;
 use ControLlm\Domain\Enums\ProviderErrorKind;
 use ControLlm\Domain\Enums\PurposeAliasContext;
+use ControLlm\Infrastructure\Database\DatabaseClock;
 use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Eloquent\LlmAccountQuotaSnapshot;
@@ -96,21 +97,28 @@ final readonly class SmartTargetResolver
 
     public function resolve(TargetSelectionRequest $request, ?CarbonImmutable $now = null): ResolvedExecutionTarget|AllTargetsExhausted
     {
-        $clock = ($now ?? CarbonImmutable::now('UTC'))->utc();
+        $clock = ($now ?? DatabaseClock::now($this->db()))->utc();
         $routingSettings = $this->settings->routing();
         $budgetSettings = $this->budgetPolicy->resolve($this->settings);
 
         $this->accounts->reactivateExpiredQuotaExhausted($clock);
         $staticPlan = $this->prepareStaticPlan($request, $routingSettings);
+        /** @var array<string, LlmAccount> $missingBudgetAlerts */
+        $missingBudgetAlerts = [];
 
-        return $this->evaluateLockedPlan(
+        $result = $this->evaluateLockedPlan(
             request: $request,
             staticPlan: $staticPlan,
             clock: $clock,
             routingSettings: $routingSettings,
             budgetSettings: $budgetSettings,
             lockForReservation: false,
+            missingBudgetAlerts: $missingBudgetAlerts,
         );
+
+        $this->emitMissingBudgetAccountAlerts($missingBudgetAlerts);
+
+        return $result;
     }
 
     /**
@@ -125,14 +133,16 @@ final readonly class SmartTargetResolver
         callable $reserveCallback,
         ?CarbonImmutable $now = null,
     ): ResolvedExecutionTarget|AllTargetsExhausted {
-        $clock = ($now ?? CarbonImmutable::now('UTC'))->utc();
         $routingSettings = $this->settings->routing();
         $budgetSettings = $this->budgetPolicy->resolve($this->settings);
 
         // Static Phase executes strictly BEFORE opening the locked reservation transaction.
         $staticPlan = $this->prepareStaticPlan($request, $routingSettings);
 
-        return $this->db()->transaction(function () use ($request, $reserveCallback, $clock, $routingSettings, $budgetSettings, $staticPlan): ResolvedExecutionTarget|AllTargetsExhausted {
+        /** @var array<string, LlmAccount> $missingBudgetAlerts */
+        $missingBudgetAlerts = [];
+
+        $result = $this->db()->transaction(function () use ($request, $reserveCallback, $now, $routingSettings, $budgetSettings, $staticPlan, &$missingBudgetAlerts): ResolvedExecutionTarget|AllTargetsExhausted {
             $db = $this->db();
             $db->selectOne(
                 'SELECT pg_advisory_xact_lock(hashtext(?))',
@@ -146,6 +156,7 @@ final readonly class SmartTargetResolver
                 );
             }
 
+            $clock = ($now ?? DatabaseClock::now($db))->utc();
             $this->accounts->reactivateExpiredQuotaExhausted($clock);
 
             $resolved = $this->evaluateLockedPlan(
@@ -155,6 +166,7 @@ final readonly class SmartTargetResolver
                 routingSettings: $routingSettings,
                 budgetSettings: $budgetSettings,
                 lockForReservation: true,
+                missingBudgetAlerts: $missingBudgetAlerts,
             );
 
             if ($resolved instanceof ResolvedExecutionTarget) {
@@ -163,6 +175,10 @@ final readonly class SmartTargetResolver
 
             return $resolved;
         });
+
+        $this->emitMissingBudgetAccountAlerts($missingBudgetAlerts);
+
+        return $result;
     }
 
     /**
@@ -173,7 +189,7 @@ final readonly class SmartTargetResolver
         LlmRoutingPolicy $policy,
         ?CarbonImmutable $now = null,
     ): ResolvedExecutionTarget|AllTargetsExhausted {
-        $clock = ($now ?? CarbonImmutable::now('UTC'))->utc();
+        $clock = ($now ?? DatabaseClock::now($this->db()))->utc();
         $this->accounts->reactivateExpiredQuotaExhausted($clock);
 
         $mismatchReason = LlmRoutingPolicyRepository::policyMismatchReason(
@@ -219,6 +235,9 @@ final readonly class SmartTargetResolver
         $rejections = $staticPlan['rejections'];
         $eligible = [];
 
+        /** @var array<string, LlmAccount> $missingBudgetAlerts */
+        $missingBudgetAlerts = [];
+
         if ($entry !== null) {
             foreach ($entry['targets'] as $targetEntry) {
                 $target = $targetEntry['target'];
@@ -230,6 +249,7 @@ final readonly class SmartTargetResolver
                     clock: $clock,
                     routingSettings: $routingSettings,
                     budgetSettings: $budgetSettings,
+                    missingBudgetAlerts: $missingBudgetAlerts,
                 );
 
                 if (is_string($evaluation)) {
@@ -246,6 +266,8 @@ final readonly class SmartTargetResolver
                 $eligible[] = $evaluation;
             }
         }
+
+        $this->emitMissingBudgetAccountAlerts($missingBudgetAlerts);
 
         if ($eligible !== []) {
             usort($eligible, self::compareEligibleTargets(...));
@@ -279,7 +301,7 @@ final readonly class SmartTargetResolver
         ?TargetSelectionRequest $failoverRequest = null,
         ?CarbonImmutable $now = null,
     ): ResolvedExecutionTarget|AllTargetsExhausted|null {
-        $clock = ($now ?? CarbonImmutable::now('UTC'))->utc();
+        $clock = ($now ?? DatabaseClock::now($this->db()))->utc();
         $failoverAllowed = $this->failureHandler->applyFailure($account, $providerCode, $httpStatus, $body, $headers, $clock);
 
         if (! $failoverAllowed || $failoverRequest === null) {
@@ -305,7 +327,7 @@ final readonly class SmartTargetResolver
         ?int $maxHops = null,
         ?CarbonImmutable $now = null,
     ): mixed {
-        $clock = ($now ?? CarbonImmutable::now('UTC'))->utc();
+        $clock = ($now ?? DatabaseClock::now($this->db()))->utc();
         $routingSettings = $this->settings->routing();
         $configuredHops = $this->options->routing->maxFailoverAttempts !== 3
             ? $this->options->routing->maxFailoverAttempts
@@ -681,6 +703,7 @@ final readonly class SmartTargetResolver
      * }  $staticPlan
      * @param  array<string, mixed>  $routingSettings
      * @param  array<string, mixed>  $budgetSettings
+     * @param  array<string, LlmAccount>  $missingBudgetAlerts
      */
     private function evaluateLockedPlan(
         TargetSelectionRequest $request,
@@ -689,12 +712,15 @@ final readonly class SmartTargetResolver
         array $routingSettings,
         array $budgetSettings,
         bool $lockForReservation,
+        array &$missingBudgetAlerts = [],
     ): ResolvedExecutionTarget|AllTargetsExhausted {
         $db = $this->db();
         $modelIds = $staticPlan['modelIds'];
 
         /** @var array<string, ExecutionTarget> $freshTargetsById */
         $freshTargetsById = [];
+        /** @var array<string, true> $lockedBudgetAccountIds */
+        $lockedBudgetAccountIds = [];
 
         if ($lockForReservation && $modelIds !== []) {
             $accountQuery = ExecutionTarget::on($this->options->connection);
@@ -711,10 +737,15 @@ final readonly class SmartTargetResolver
                 if ($budgetAccountIds !== []) {
                     $budgetAccountsTable = SchemaTables::table('budget_accounts', $db);
                     $placeholders = implode(',', array_fill(0, count($budgetAccountIds), '?'));
-                    $db->select(
+                    $budgetRows = $db->select(
                         "SELECT account_id, currency FROM {$budgetAccountsTable} WHERE account_id IN ({$placeholders}) ORDER BY account_id, currency FOR UPDATE",
                         $budgetAccountIds,
                     );
+                    foreach ($budgetRows as $budgetRow) {
+                        if (is_object($budgetRow) && is_string($budgetRow->account_id ?? null)) {
+                            $lockedBudgetAccountIds[$budgetRow->account_id] = true;
+                        }
+                    }
                 }
 
                 $lockAccountsQuery = LlmAccount::on($this->options->connection);
@@ -744,6 +775,11 @@ final readonly class SmartTargetResolver
 
             foreach ($entry['targets'] as $targetEntry) {
                 $target = $freshTargetsById[$targetEntry['target']->id] ?? $targetEntry['target'];
+                $budgetAccountId = $target->account?->budget_account_id;
+                $hasBudgetAccount = $lockForReservation
+                    ? ($budgetAccountId !== null && isset($lockedBudgetAccountIds[$budgetAccountId]))
+                    : null;
+
                 $evaluation = $this->evaluateLockedCandidate(
                     request: $request,
                     policy: $policy,
@@ -752,6 +788,8 @@ final readonly class SmartTargetResolver
                     clock: $clock,
                     routingSettings: $routingSettings,
                     budgetSettings: $budgetSettings,
+                    hasBudgetAccount: $hasBudgetAccount,
+                    missingBudgetAlerts: $missingBudgetAlerts,
                 );
 
                 if (is_string($evaluation)) {
@@ -785,6 +823,7 @@ final readonly class SmartTargetResolver
     /**
      * @param  array<string, mixed>  $routingSettings
      * @param  array<string, mixed>  $budgetSettings
+     * @param  array<string, LlmAccount>  $missingBudgetAlerts
      */
     private function evaluateLockedCandidate(
         TargetSelectionRequest $request,
@@ -794,6 +833,8 @@ final readonly class SmartTargetResolver
         CarbonImmutable $clock,
         array $routingSettings,
         array $budgetSettings,
+        ?bool $hasBudgetAccount = null,
+        array &$missingBudgetAlerts = [],
     ): ResolvedExecutionTarget|string {
         $account = $target->account;
         $model = $target->model;
@@ -908,8 +949,13 @@ final readonly class SmartTargetResolver
             upperBoundMicros: $upperBoundMicros,
             clock: $clock,
             budgetSettings: $budgetSettings,
+            hasBudgetAccount: $hasBudgetAccount,
         );
         if ($spendDenial !== null) {
+            if ($spendDenial === 'budget_account_missing') {
+                $missingBudgetAlerts[$account->id] = $account;
+            }
+
             return $spendDenial;
         }
 
@@ -1004,6 +1050,25 @@ final readonly class SmartTargetResolver
         }
 
         return $score;
+    }
+
+    /**
+     * @param  array<string, LlmAccount>  $missingBudgetAlerts
+     */
+    private function emitMissingBudgetAccountAlerts(array $missingBudgetAlerts): void
+    {
+        foreach ($missingBudgetAlerts as $account) {
+            $this->alerts?->notifySpendGuardPaused(
+                dedupKey: 'budget_account_missing:'.$account->id,
+                title: "Account {$account->label} missing budget_accounts policy row",
+                details: sprintf(
+                    'Metered API account %s (%s) was excluded fail-closed because budget_accounts row "%s" does not exist.',
+                    $account->label,
+                    $account->id,
+                    $account->budget_account_id,
+                ),
+            );
+        }
     }
 
     private function db(): Connection

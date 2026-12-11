@@ -26,6 +26,8 @@ final readonly class PinnedLlmContext
         public array $options,
         public array $thinking,
         public ?string $catalogAccountId = null,
+        public ?string $billingMode = null,
+        public ?string $billingTier = null,
     ) {
         foreach ([$provider, $account, $apiVersion, $model, $routePolicyVersion] as $identity) {
             if ($identity === '' || strlen($identity) > 256) {
@@ -34,6 +36,12 @@ final readonly class PinnedLlmContext
         }
         if ($catalogAccountId !== null && ($catalogAccountId === '' || strlen($catalogAccountId) > 256)) {
             throw new \InvalidArgumentException('Invalid pinned catalog account identity.');
+        }
+        if ($billingMode !== null && ($billingMode === '' || strlen($billingMode) > 64)) {
+            throw new \InvalidArgumentException('Invalid pinned billing mode.');
+        }
+        if ($billingTier !== null && ($billingTier === '' || strlen($billingTier) > 64)) {
+            throw new \InvalidArgumentException('Invalid pinned billing tier.');
         }
         self::options((object) $options);
         self::options((object) $thinking);
@@ -48,6 +56,12 @@ final readonly class PinnedLlmContext
         ];
         if ($catalogAccountId !== null) {
             $encoded['catalog_account_id'] = $catalogAccountId;
+        }
+        if ($billingMode !== null) {
+            $encoded['billing_mode'] = $billingMode;
+        }
+        if ($billingTier !== null) {
+            $encoded['billing_tier'] = $billingTier;
         }
         $this->json = CanonicalJson::encode($encoded);
     }
@@ -66,20 +80,39 @@ final readonly class PinnedLlmContext
             }
             $strings[$key] = $fields[$key];
         }
-        $catalogAccountId = null;
-        if (array_key_exists('catalog_account_id', $fields) && $fields['catalog_account_id'] !== null) {
-            if (! is_string($fields['catalog_account_id'])) {
-                throw new \InvalidArgumentException('Invalid pinned context field: catalog_account_id');
-            }
-            $catalogAccountId = $fields['catalog_account_id'];
-        }
-        $context = new self($strings['provider'], $strings['account'], $strings['api_version'], $strings['model'], $strings['route_policy_version'],
-            self::options($fields['options'] ?? null), self::options($fields['thinking'] ?? null), $catalogAccountId);
+        $catalogAccountId = self::optionalString($fields, 'catalog_account_id');
+        $billingMode = self::optionalString($fields, 'billing_mode');
+        $billingTier = self::optionalString($fields, 'billing_tier');
+        $context = new self(
+            $strings['provider'],
+            $strings['account'],
+            $strings['api_version'],
+            $strings['model'],
+            $strings['route_policy_version'],
+            self::options($fields['options'] ?? null),
+            self::options($fields['thinking'] ?? null),
+            $catalogAccountId,
+            $billingMode,
+            $billingTier,
+        );
         if ($context->json !== CanonicalJson::encode($value)) {
             throw new \InvalidArgumentException('Unrecognized pinned context fields.');
         }
 
         return $context;
+    }
+
+    /** @param array<mixed> $fields */
+    private static function optionalString(array $fields, string $key): ?string
+    {
+        if (! array_key_exists($key, $fields) || $fields[$key] === null) {
+            return null;
+        }
+        if (! is_string($fields[$key])) {
+            throw new \InvalidArgumentException('Invalid pinned context field: '.$key);
+        }
+
+        return $fields[$key];
     }
 
     /** @return array<string, bool|int|string|null> */

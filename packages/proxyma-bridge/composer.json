@@ -8,7 +8,7 @@
         "axiomasoft/controllm-core": "self.version",
         "axiomasoft/packman": "^0.1.2",
         "axiomasoft/packman-plugins": "^0.1.2",
-        "axiomasoft/proxyma-core": "^1.0 || ^1.1"
+        "axiomasoft/proxyma-core": "^1.1"
     },
     "autoload": {
         "psr-4": {

@@ -24,6 +24,7 @@ use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Configuration\LocksOptions;
 use ControLlm\Configuration\ReceiptsOptions;
 use ControLlm\Configuration\WireOptions;
+use ControLlm\Contracts\Execution\RetryEligibilityPolicy;
 use ControLlm\Contracts\Providers\ProviderDriver;
 use ControLlm\Contracts\Security\CredentialResolver;
 use ControLlm\Contracts\Settings\RoutingSettingsProvider;
@@ -93,6 +94,7 @@ final class ControLlmExecutionRegistrar implements PackageRegistrar
             codecs: $app->make(ProviderCodecs::class),
             logger: ControLlmCatalogRegistrar::resolveLogger($app),
             budgetPolicy: $app->make(BudgetGuardPolicy::class),
+            retryPolicy: $app->make(RetryEligibilityPolicy::class),
         ));
 
         $app->bind(ReceiptStore::class, static fn (Application $app): ReceiptStore => new ReceiptStore(

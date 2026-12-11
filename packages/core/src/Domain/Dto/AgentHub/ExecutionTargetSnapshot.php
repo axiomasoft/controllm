@@ -22,6 +22,7 @@ final readonly class ExecutionTargetSnapshot
         public int $revision,
         public ?string $effort,
         public ?string $meteredPricing = null,
+        public ?string $billingTier = null,
     ) {}
 
     public static function select(ExecutionTarget $target, ?string $effort, bool $attached): self
@@ -72,6 +73,7 @@ final readonly class ExecutionTargetSnapshot
             $target->catalog_revision ?? 0,
             $effort,
             $pricing,
+            $account->billing_tier,
         );
     }
 
@@ -99,6 +101,8 @@ final readonly class ExecutionTargetSnapshot
             'agenthub/catalog:'.$this->revision,
             $options,
             ['effort' => $this->effort],
+            billingMode: $this->billingMode,
+            billingTier: $this->billingTier,
         );
     }
 }

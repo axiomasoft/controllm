@@ -133,6 +133,7 @@ final class ProxymaPreparedTransport implements PreparedTransport
             TransportFailure::Tls => ProviderTransportFailure::Tls,
             TransportFailure::Timeout => ProviderTransportFailure::Timeout,
             TransportFailure::Truncated, TransportFailure::ByteLimit => ProviderTransportFailure::Truncated,
+            TransportFailure::Cancelled => ProviderTransportFailure::Deadline,
             default => ProviderTransportFailure::Interrupted,
         };
 

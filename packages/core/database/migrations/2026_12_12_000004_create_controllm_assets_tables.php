@@ -13,6 +13,7 @@ return new class extends ControLlmMigration
         }
 
         $p = $this->tablePrefix();
+        $pv = $p->value();
         $providers = $p->table('providers');
         $calls = $p->table('provider_calls');
         $fileAssets = $p->table('file_assets');
@@ -35,7 +36,7 @@ CREATE TABLE {$fileAssets} (
     creation_lease_until timestamptz NULL,
     CHECK ((creation_token IS NULL) = (creation_lease_until IS NULL)),
     CHECK (state NOT IN ('PROCESSING','ACTIVE') OR (provider_uri IS NOT NULL AND expires_at IS NOT NULL)),
-    UNIQUE (provider_id, account_id, api_surface, content_hash, mime)
+    CONSTRAINT {$pv}file_assets_identity_uq UNIQUE (provider_id, account_id, api_surface, content_hash, mime)
 );
 
 CREATE TABLE {$contextCaches} (
@@ -56,7 +57,7 @@ CREATE TABLE {$contextCaches} (
     cost numeric(24,8) NOT NULL CHECK (cost >= 0),
     CHECK ((creation_token IS NULL) = (creation_lease_until IS NULL)),
     CHECK (creation_state <> 'active' OR (provider_name IS NOT NULL AND expires_at IS NOT NULL)),
-    UNIQUE (provider_id, account_id, api_surface, model, system_hash, schema_tool_policy_hash, representation_hash, content_ordering_hash)
+    CONSTRAINT {$pv}context_caches_identity_uq UNIQUE (provider_id, account_id, api_surface, model, system_hash, schema_tool_policy_hash, representation_hash, content_ordering_hash)
 );
 SQL);
     }

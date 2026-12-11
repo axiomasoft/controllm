@@ -22,6 +22,7 @@ use ControLlm\Domain\Dto\Routing\AllTargetsExhausted;
 use ControLlm\Domain\Dto\Routing\TargetSelectionRequest;
 use ControLlm\Domain\Enums\ProviderErrorKind;
 use ControLlm\Domain\Enums\ReceiptOutcome;
+use ControLlm\Infrastructure\Database\DatabaseClock;
 use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Eloquent\LlmAccountQuotaSnapshot;
@@ -145,7 +146,7 @@ final readonly class FailureDispositionHandler
             return;
         }
 
-        $clock = ($now ?? CarbonImmutable::now('UTC'))->utc();
+        $clock = ($now ?? DatabaseClock::now($this->db()))->utc();
         $classification = $this->classifyError($context->provider, $receipt->status, $receipt->body, [], $clock);
         $routingSettings = $this->settings->routing();
         $budgetSettings = $this->budgetPolicy->resolve($this->settings);

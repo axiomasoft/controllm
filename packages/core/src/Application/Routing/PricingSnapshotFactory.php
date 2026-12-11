@@ -300,6 +300,8 @@ final readonly class PricingSnapshotFactory
                 options: $options,
                 thinking: $thinking,
                 catalogAccountId: $resolved->account->id,
+                billingMode: $resolved->account->billing_mode,
+                billingTier: $resolved->account->billing_tier,
             );
         }
 
@@ -328,6 +330,8 @@ final readonly class PricingSnapshotFactory
                 options: $options,
                 thinking: $thinking,
                 catalogAccountId: $resolved->account->id,
+                billingMode: $resolved->account->billing_mode,
+                billingTier: $resolved->account->billing_tier,
             );
         }
 
@@ -377,6 +381,8 @@ final readonly class PricingSnapshotFactory
                 options: $options,
                 thinking: $thinking,
                 catalogAccountId: $resolved->account->id,
+                billingMode: $resolved->account->billing_mode,
+                billingTier: $resolved->account->billing_tier,
             );
         }
 
@@ -394,6 +400,8 @@ final readonly class PricingSnapshotFactory
             options: $options,
             thinking: $thinking,
             catalogAccountId: $resolved->account->id,
+            billingMode: $resolved->account->billing_mode,
+            billingTier: $resolved->account->billing_tier,
         );
     }
 

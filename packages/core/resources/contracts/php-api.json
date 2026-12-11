@@ -1144,6 +1144,26 @@
                     "return": "string",
                     "doc": []
                 },
+                "hasBudgetAccount": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "budgetAccountId",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "bool",
+                    "doc": []
+                },
                 "normalizeAmountToUsd": {
                     "visibility": "public",
                     "static": true,
@@ -12417,6 +12437,15 @@
                             "optional": true,
                             "default": "null",
                             "flags": 1
+                        },
+                        {
+                            "name": "billingTier",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 1
                         }
                     ],
                     "return": null,
@@ -15629,6 +15658,24 @@
                         },
                         {
                             "name": "catalogAccountId",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 1
+                        },
+                        {
+                            "name": "billingMode",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 1
+                        },
+                        {
+                            "name": "billingTier",
                             "type": "?string",
                             "by_reference": false,
                             "variadic": false,
@@ -24154,6 +24201,15 @@
                             "variadic": false,
                             "optional": true,
                             "default": "new \\ControLlm\\Application\\Billing\\BudgetGuardPolicy()",
+                            "flags": 4
+                        },
+                        {
+                            "name": "retryPolicy",
+                            "type": "?ControLlm\\Contracts\\Execution\\RetryEligibilityPolicy",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
                             "flags": 4
                         }
                     ],

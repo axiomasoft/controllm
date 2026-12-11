@@ -12,7 +12,6 @@ use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Contracts\Transport\ProviderSendGate;
 use ControLlm\Domain\Dto\Requests\AuthorizedProviderOperation;
 use ControLlm\Domain\Enums\ProviderSendDenial;
-use ControLlm\Domain\Enums\ProviderTransportFailure;
 use ControLlm\Errors\OperationDenied;
 use ControLlm\Infrastructure\Repositories\Request\RequestRepository;
 use ControLlm\ProxymaBridge\Contracts\ProxymaSendLockCoordinator;
@@ -119,12 +118,13 @@ final readonly class ProxymaSendGate implements ProviderSendGate
             $operationId = $physicalAttemptId;
         }
 
-        $result = $outcome->transportAttachment instanceof AttemptResult
+        $hasAttemptResult = $outcome->transportAttachment instanceof AttemptResult;
+        $result = $hasAttemptResult
             ? $outcome->transportAttachment
-            : AttemptResult::failed(self::mapFailure($outcome->failure));
+            : AttemptResult::failed(TransportFailure::Protocol);
 
         $body = $outcome->body();
-        $receiptDigest = $body !== null ? ContentHash::of($body) : null;
+        $receiptDigest = $hasAttemptResult && $body !== null ? ContentHash::of($body) : null;
 
         $this->completion->record($operationId, $physicalAttemptId, $result, $receiptDigest);
     }
@@ -139,19 +139,6 @@ final readonly class ProxymaSendGate implements ProviderSendGate
             'account_unknown_hold', 'account_exposure_hold' => ProviderSendDenial::PolicyReview,
             'authorization_revoked', 'financial_reservation_not_active', 'consumer_operation_drift' => ProviderSendDenial::Revoked,
             default => ProviderSendDenial::Configuration,
-        };
-    }
-
-    private static function mapFailure(?ProviderTransportFailure $failure): TransportFailure
-    {
-        return match ($failure) {
-            ProviderTransportFailure::Connection => TransportFailure::Connect,
-            ProviderTransportFailure::ProxyConnect => TransportFailure::ProxyConnect,
-            ProviderTransportFailure::Tls => TransportFailure::Tls,
-            ProviderTransportFailure::Timeout => TransportFailure::Timeout,
-            ProviderTransportFailure::Truncated => TransportFailure::Truncated,
-            ProviderTransportFailure::Deadline => TransportFailure::Cancelled,
-            default => TransportFailure::Protocol,
         };
     }
 }

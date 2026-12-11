@@ -36,9 +36,14 @@ final readonly class SpendBudgetCheck
         string $upperBoundMicros,
         CarbonImmutable $clock,
         array $budgetSettings,
+        ?bool $hasBudgetAccount = null,
     ): ?string {
         if ($account->billing_mode !== 'metered_api') {
             return null;
+        }
+
+        if (! ($hasBudgetAccount ?? $this->spendReader->hasBudgetAccount($account->budget_account_id))) {
+            return 'budget_account_missing';
         }
 
         if ($policy->max_cost_usd_micros !== null && bccomp($upperBoundMicros, (string) $policy->max_cost_usd_micros, 0) > 0) {

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9c5ae8dbe2d56cc8a6f74facdf630083",
+    "content-hash": "f703cb62bb1e33cabe98f061f5c61afb",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -204,13 +204,13 @@
             "dist": {
                 "type": "path",
                 "url": "packages/proxyma-bridge",
-                "reference": "9e53472dcec7c437bbbeacf5dce4a8c1b250c20e"
+                "reference": "a9b887424eea7b8961fccfb16040fc8db78e1c71"
             },
             "require": {
                 "axiomasoft/controllm-core": "self.version",
                 "axiomasoft/packman": "^0.1.2",
                 "axiomasoft/packman-plugins": "^0.1.2",
-                "axiomasoft/proxyma-core": "^1.0 || ^1.1",
+                "axiomasoft/proxyma-core": "^1.1",
                 "php": ">=8.4 <8.7"
             },
             "type": "library",
@@ -598,11 +598,11 @@
         },
         {
             "name": "axiomasoft/proxyma-core",
-            "version": "1.0.x-dev",
+            "version": "1.1.x-dev",
             "dist": {
                 "type": "path",
                 "url": "../proxyma/packages/core",
-                "reference": "28285fc6484e14f75e1b6ba34eb3787ffdf4b5dd"
+                "reference": "cb4985e1996c32bcec9cfa3f865e0896e04b59fe"
             },
             "require": {
                 "axiomasoft/packman": "^0.1.2",

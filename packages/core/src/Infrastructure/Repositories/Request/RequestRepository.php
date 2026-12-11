@@ -12,10 +12,12 @@ use ControLlm\Application\Execution\ProviderOperationPlan;
 use ControLlm\Application\Execution\ProviderWireRequest;
 use ControLlm\Application\Execution\ReceiptStore;
 use ControLlm\Application\Providers\GeminiAssetReceiptPolicy;
+use ControLlm\Application\Routing\Policies\DefaultRetryEligibilityPolicy;
 use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Configuration\LocksOptions;
 use ControLlm\Configuration\ReceiptsOptions;
+use ControLlm\Contracts\Execution\RetryEligibilityPolicy;
 use ControLlm\Contracts\Settings\RoutingSettingsProvider;
 use ControLlm\Database\SchemaTables;
 use ControLlm\Domain\Dto\Requests\AuthorizedProviderOperation;
@@ -29,10 +31,12 @@ use ControLlm\Domain\Dto\Requests\ProviderUsage;
 use ControLlm\Domain\Dto\Requests\ReceiptAssessment;
 use ControLlm\Domain\Dto\Requests\RequestIdentity;
 use ControLlm\Domain\Dto\Requests\VerifiedReceipt;
+use ControLlm\Domain\Dto\Routing\RetryCandidate;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Domain\Enums\ReceiptOutcome;
 use ControLlm\Domain\Enums\StaleReservationRelease;
 use ControLlm\Errors\OperationDenied;
+use ControLlm\Infrastructure\Database\DatabaseClock;
 use ControLlm\Infrastructure\Database\TransactionGuard;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
@@ -61,6 +65,7 @@ final readonly class RequestRepository
         private ?ProviderCodecs $codecs = null,
         private ?LoggerInterface $logger = null,
         private BudgetGuardPolicy $budgetPolicy = new BudgetGuardPolicy,
+        private ?RetryEligibilityPolicy $retryPolicy = null,
     ) {}
 
     public function approvedReplay(RequestIdentity $identity): bool
@@ -113,7 +118,7 @@ final readonly class RequestRepository
             throw new OperationDenied('pricing_or_period_expired');
         }
 
-        $now = CarbonImmutable::now('UTC');
+        $now = DatabaseClock::now($db);
         $catalogAccount = $this->lockCatalogAccountForContext($plan->context);
         if ($catalogAccount !== null) {
             $this->assertCatalogAccountEligibleLocked($catalogAccount, $now);
@@ -370,7 +375,7 @@ final readonly class RequestRepository
         }
         $this->finance->assertSendEligible($account, $call->upperBound, alreadyReserved: true);
         if ($catalogAccount !== null) {
-            $this->assertCatalogAccountEligibleLocked($catalogAccount, CarbonImmutable::now('UTC'));
+            $this->assertCatalogAccountEligibleLocked($catalogAccount, DatabaseClock::now($db));
         }
 
         return $db->update(
@@ -784,16 +789,38 @@ final readonly class RequestRepository
             return $ordinal;
         }
         $previous = $this->get($prior->string('physical_call_id'));
-        $zeroCostSubscriptionRetry = $previous->outcome === ReceiptOutcome::BilledError->value
-            && ($plan->context->options['billing_mode'] ?? null) === 'subscription_quota'
-            && ($previous->context->options['billing_mode'] ?? null) === 'subscription_quota'
-            && $previous->recordedAssessment !== null
-            && $previous->recordedAssessment->cost !== null
-            && bccomp($previous->recordedAssessment->cost, '0', 8) === 0;
+        if ($previous->outcome !== 'not_sent') {
+            $outcome = $previous->outcome !== null ? ReceiptOutcome::tryFrom($previous->outcome) : null;
+            if ($outcome === null) {
+                throw new OperationDenied('retry_charge_unproven');
+            }
 
-        if (! $zeroCostSubscriptionRetry
-            && ! in_array($previous->outcome, ['not_sent', ReceiptOutcome::NonbillableRetry->value, ReceiptOutcome::NonbillableCacheMiss->value], true)) {
-            throw new OperationDenied('retry_charge_unproven');
+            $billingMode = $previous->context->billingMode
+                ?? (is_string($previous->context->options['billing_mode'] ?? null)
+                    ? $previous->context->options['billing_mode']
+                    : 'unknown_unverified');
+            $billingTier = $previous->context->billingTier
+                ?? (is_string($previous->context->options['billing_tier'] ?? null)
+                    ? $previous->context->options['billing_tier']
+                    : 'unknown_unverified');
+
+            $failureCode = ProviderRow::one(
+                "SELECT failure_code FROM {$callsTable} WHERE physical_call_id=?",
+                [$previous->authorization->physicalCallId],
+                $db,
+            )?->nullableString('failure_code');
+
+            $decision = ($this->retryPolicy ?? new DefaultRetryEligibilityPolicy)->decide(new RetryCandidate(
+                physicalCallId: $previous->authorization->physicalCallId,
+                billingMode: $billingMode,
+                billingTier: $billingTier,
+                outcome: $outcome,
+                costActual: $previous->recordedAssessment?->cost,
+                failureCode: $failureCode,
+            ));
+            if (! $decision->allowed) {
+                throw new OperationDenied($decision->reasonCode ?? 'retry_charge_unproven');
+            }
         }
 
         $cacheMisses = ProviderRow::one(

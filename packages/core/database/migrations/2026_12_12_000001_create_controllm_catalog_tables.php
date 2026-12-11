@@ -109,7 +109,7 @@ CREATE TABLE {$quotaSnapshots} (
     window_7d_resets_at             timestamptz NULL,
     extra_windows                   jsonb NOT NULL DEFAULT '[]'::jsonb,
     daily_budget_used_micros        bigint NULL CHECK (daily_budget_used_micros IS NULL OR daily_budget_used_micros >= 0),
-    daily_budget_limit_micros       bigint NULL CHECK (daily_budget_limit_micros IS NULL OR daily_budget_limit_micros > 0),
+    daily_budget_limit_micros       bigint NULL CONSTRAINT {$pv}quota_snapshots_daily_limit_check CHECK (daily_budget_limit_micros IS NULL OR daily_budget_limit_micros > 0),
     cooldown_until                  timestamptz NULL,
     probed_at                       timestamptz NULL,
     synced_at                       timestamptz NOT NULL DEFAULT clock_timestamp(),

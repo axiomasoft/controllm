@@ -25,6 +25,24 @@ final readonly class AccountSpendWindowReader
     ) {}
 
     /**
+     * Checks whether a fail-closed `{$p}budget_accounts` policy row exists for the given budget account.
+     */
+    public function hasBudgetAccount(string $budgetAccountId): bool
+    {
+        if (trim($budgetAccountId) === '') {
+            return false;
+        }
+
+        $db = $this->db();
+        $budgetAccountsTable = SchemaTables::table('budget_accounts', $db);
+
+        return $db->selectOne(
+            "SELECT 1 FROM {$budgetAccountsTable} WHERE account_id = ? LIMIT 1",
+            [$budgetAccountId],
+        ) !== null;
+    }
+
+    /**
      * @return numeric-string|null
      */
     public function accountRemainingMicros(LlmAccount $account): ?string

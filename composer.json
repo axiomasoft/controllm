@@ -40,8 +40,8 @@
                 "reference": "config",
                 "symlink": true,
                 "versions": {
-                    "axiomasoft/proxyma-core": "1.0.x-dev",
-                    "axiomasoft/proxyma-filament": "1.0.x-dev"
+                    "axiomasoft/proxyma-core": "1.1.x-dev",
+                    "axiomasoft/proxyma-filament": "1.1.x-dev"
                 }
             }
         }
