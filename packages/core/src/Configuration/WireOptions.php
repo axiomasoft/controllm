@@ -21,6 +21,7 @@ final readonly class WireOptions implements OptionsFactory
         public int $connectTimeoutSeconds = 10,
         public int $totalTimeoutSeconds = 120,
         public array $allowedPrivateHosts = [],
+        public int $jobTimeoutSeconds = 300,
     ) {}
 
     /** @param array<array-key, mixed> $config */
@@ -28,7 +29,7 @@ final readonly class WireOptions implements OptionsFactory
     public static function fromArray(array $config, string $path = 'controllm.wire'): self
     {
         $validator = new ConfigurationValidator;
-        $validator->rejectUnknownKeys($config, ['boundary_prefix', 'connect_timeout_seconds', 'total_timeout_seconds', 'allowed_private_hosts'], $path);
+        $validator->rejectUnknownKeys($config, ['boundary_prefix', 'connect_timeout_seconds', 'total_timeout_seconds', 'job_timeout_seconds', 'allowed_private_hosts'], $path);
 
         $boundaryPrefix = $config['boundary_prefix'] ?? 'controllm-';
         if (! is_string($boundaryPrefix) || trim($boundaryPrefix) === '') {
@@ -46,6 +47,12 @@ final readonly class WireOptions implements OptionsFactory
         if (! is_int($totalTimeout) || $totalTimeout < $connectTimeout) {
             $validator->add($path.'.total_timeout_seconds', 'must be an integer >= connect_timeout_seconds');
             $totalTimeout = 120;
+        }
+
+        $jobTimeout = $config['job_timeout_seconds'] ?? 300;
+        if (! is_int($jobTimeout) || $jobTimeout < 1) {
+            $validator->add($path.'.job_timeout_seconds', 'must be a positive integer');
+            $jobTimeout = 300;
         }
 
         $allowedPrivateHosts = [];
@@ -69,6 +76,7 @@ final readonly class WireOptions implements OptionsFactory
             connectTimeoutSeconds: $connectTimeout,
             totalTimeoutSeconds: $totalTimeout,
             allowedPrivateHosts: $allowedPrivateHosts,
+            jobTimeoutSeconds: $jobTimeout,
         );
     }
 }

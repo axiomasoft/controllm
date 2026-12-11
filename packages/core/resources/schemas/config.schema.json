@@ -1,0 +1,176 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "axiomasoft/controllm-core configuration",
+    "type": "object",
+    "properties": {
+        "controllm": {
+            "type": "object",
+            "properties": {
+                "agenthub": {
+                    "type": "object",
+                    "properties": {
+                        "base_url": {
+                            "type": [
+                                "string",
+                                "integer",
+                                "number",
+                                "boolean",
+                                "null"
+                            ],
+                            "default": null
+                        },
+                        "default_client_id": {
+                            "type": "string",
+                            "default": "controllm"
+                        },
+                        "default_preset": {
+                            "type": "string",
+                            "default": "structured-document-extractor"
+                        },
+                        "enabled": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "token": {
+                            "type": [
+                                "string",
+                                "integer",
+                                "number",
+                                "boolean",
+                                "null"
+                            ],
+                            "default": null
+                        },
+                        "webhook_route_enabled": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "webhook_secret": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "billing": {
+                    "type": "object",
+                    "properties": {
+                        "currency": {
+                            "type": "string",
+                            "default": "USD"
+                        },
+                        "export_directory": {
+                            "type": [
+                                "string",
+                                "integer",
+                                "number",
+                                "boolean",
+                                "null"
+                            ],
+                            "default": null
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "connection": {
+                    "type": "string",
+                    "default": "pgsql"
+                },
+                "locks": {
+                    "type": "object",
+                    "properties": {
+                        "prefix": {
+                            "type": "string",
+                            "default": "controllm"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "logging": {
+                    "type": "object",
+                    "properties": {
+                        "channel": {
+                            "type": [
+                                "string",
+                                "integer",
+                                "number",
+                                "boolean",
+                                "null"
+                            ],
+                            "default": null
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "receipts": {
+                    "type": "object",
+                    "properties": {
+                        "disk": {
+                            "type": "string",
+                            "default": "local"
+                        },
+                        "prefix": {
+                            "type": "string",
+                            "default": "llm-receipts/v2"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "routing": {
+                    "type": "object",
+                    "properties": {
+                        "alias_conflict": {
+                            "type": "string",
+                            "default": "throw"
+                        },
+                        "max_failover_attempts": {
+                            "type": "integer",
+                            "default": 3
+                        },
+                        "paid_fallback_exempt_purposes": {
+                            "type": [
+                                "array",
+                                "object"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "table_prefix": {
+                    "type": "string",
+                    "default": "llm_"
+                },
+                "wire": {
+                    "type": "object",
+                    "properties": {
+                        "allowed_private_hosts": {
+                            "type": [
+                                "array",
+                                "object"
+                            ]
+                        },
+                        "boundary_prefix": {
+                            "type": "string",
+                            "default": "controllm-"
+                        },
+                        "connect_timeout_seconds": {
+                            "type": "integer",
+                            "default": 10
+                        },
+                        "job_timeout_seconds": {
+                            "type": "integer",
+                            "default": 300
+                        },
+                        "total_timeout_seconds": {
+                            "type": "integer",
+                            "default": 120
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Billing;
 
 use Packman\Attributes\Api;
+
 /**
  * Summary of a billing sync and 10-minute spend guard pass.
  */

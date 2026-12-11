@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Reporting;
 
 use Packman\Attributes\Api;
+
 /**
  * Ответ источника расхода: строки + ПОДПИСЬ как поле, а не
  * отдельный вызов — цифру без подписи получить нельзя. `beyondHorizon` — явный признак «часть

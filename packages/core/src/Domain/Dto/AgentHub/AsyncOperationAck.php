@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\AgentHub;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Enums\AsyncOperationStatus;
 use Illuminate\Support\Str;
+use Packman\Attributes\Api;
 
 #[Api(since: '1.0')]
 final readonly class AsyncOperationAck

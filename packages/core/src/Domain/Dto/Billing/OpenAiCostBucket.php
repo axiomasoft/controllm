@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Billing;
 
-use Packman\Attributes\Api;
 use Carbon\CarbonImmutable;
+use Packman\Attributes\Api;
 
 #[Api(since: '1.0')]
 final readonly class OpenAiCostBucket

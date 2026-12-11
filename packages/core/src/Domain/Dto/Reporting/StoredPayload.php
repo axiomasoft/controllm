@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Reporting;
 
 use Packman\Attributes\Api;
+
 /**
  * Итог чтения сырого request/response payload'а LLM-вызова с raw-диска. Три штатных
  * состояния, ни одно из которых не ошибка: ссылки нет (`request_ref`/`response_ref === null`),

@@ -1,5 +1,94 @@
 {
-    "schema": "error-codes/1",
+    "schema": "packman-error-codes/1",
     "package": "axiomasoft/controllm-core",
-    "codes": []
+    "codes": [
+        {
+            "package": "axiomasoft/controllm-core",
+            "enum": "ControLlm\\Errors\\ControLlmErrorCode",
+            "case": "BillingExportUnreadable",
+            "code": "controllm.billing_export_unreadable",
+            "type": "urn:packman:problem:controllm.billing_export_unreadable",
+            "status": 422,
+            "title": "Billing export file unreadable",
+            "retryable": false,
+            "category": "validation"
+        },
+        {
+            "package": "axiomasoft/controllm-core",
+            "enum": "ControLlm\\Errors\\ControLlmErrorCode",
+            "case": "DispatchWindowExpired",
+            "code": "controllm.dispatch_window_expired",
+            "type": "urn:packman:problem:controllm.dispatch_window_expired",
+            "status": 409,
+            "title": "Dispatch admission window expired",
+            "retryable": true,
+            "category": "conflict"
+        },
+        {
+            "package": "axiomasoft/controllm-core",
+            "enum": "ControLlm\\Errors\\ControLlmErrorCode",
+            "case": "InvalidSchema",
+            "code": "controllm.invalid_schema",
+            "type": "urn:packman:problem:controllm.invalid_schema",
+            "status": 422,
+            "title": "Invalid structured-output JSON schema",
+            "retryable": false,
+            "category": "validation"
+        },
+        {
+            "package": "axiomasoft/controllm-core",
+            "enum": "ControLlm\\Errors\\ControLlmErrorCode",
+            "case": "OperationDenied",
+            "code": "controllm.operation_denied",
+            "type": "urn:packman:problem:controllm.operation_denied",
+            "status": 429,
+            "title": "Provider operation denied",
+            "retryable": true,
+            "category": "rate_limit"
+        },
+        {
+            "package": "axiomasoft/controllm-core",
+            "enum": "ControLlm\\Errors\\ControLlmErrorCode",
+            "case": "ReceiptUnavailable",
+            "code": "controllm.receipt_unavailable",
+            "type": "urn:packman:problem:controllm.receipt_unavailable",
+            "status": 404,
+            "title": "Provider receipt unavailable",
+            "retryable": false,
+            "category": "not_found"
+        },
+        {
+            "package": "axiomasoft/controllm-core",
+            "enum": "ControLlm\\Errors\\ControLlmErrorCode",
+            "case": "RoutingAliasConflict",
+            "code": "controllm.routing_alias_conflict",
+            "type": "urn:packman:problem:controllm.routing_alias_conflict",
+            "status": 500,
+            "title": "Conflicting purpose alias resolvers",
+            "retryable": false,
+            "category": "internal"
+        },
+        {
+            "package": "axiomasoft/controllm-core",
+            "enum": "ControLlm\\Errors\\ControLlmErrorCode",
+            "case": "UnknownProviderDriver",
+            "code": "controllm.unknown_provider_driver",
+            "type": "urn:packman:problem:controllm.unknown_provider_driver",
+            "status": 422,
+            "title": "Unknown LLM provider driver",
+            "retryable": false,
+            "category": "validation"
+        },
+        {
+            "package": "axiomasoft/controllm-core",
+            "enum": "ControLlm\\Errors\\ControLlmErrorCode",
+            "case": "UnsupportedConsumer",
+            "code": "controllm.unsupported_consumer",
+            "type": "urn:packman:problem:controllm.unsupported_consumer",
+            "status": 422,
+            "title": "Unsupported LLM consumer",
+            "retryable": false,
+            "category": "validation"
+        }
+    ]
 }

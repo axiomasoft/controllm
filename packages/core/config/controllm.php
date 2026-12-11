@@ -19,6 +19,7 @@ return [
         'boundary_prefix' => 'controllm-',
         'connect_timeout_seconds' => 10,
         'total_timeout_seconds' => 120,
+        'job_timeout_seconds' => 300,
         'allowed_private_hosts' => [],
     ],
 

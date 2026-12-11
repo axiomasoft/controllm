@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Schema;
 
-use Packman\Attributes\Api;
 use ControLlm\Application\Schema\CanonicalJson;
+use Packman\Attributes\Api;
 use stdClass;
 
 #[Api(since: '1.0')]

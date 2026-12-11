@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Routing;
 
-use Packman\Attributes\Api;
 use Carbon\CarbonImmutable;
+use Packman\Attributes\Api;
 
 /**
  * Returned when zero eligible LLM execution targets remain for a request.

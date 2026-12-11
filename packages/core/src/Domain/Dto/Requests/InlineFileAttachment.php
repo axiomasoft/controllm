@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Requests;
 
 use Packman\Attributes\Api;
+
 /**
  * Immutable inline base64 file attachment for wire codecs supporting input_file (e.g. OpenAI Responses PDF Vision).
- * Detail 'low' is prohibited for estimate documents; raw bytes are bounded to 50 MiB.
+ * Detail 'low' is prohibited for structured documents; raw bytes are bounded to 50 MiB.
  */
 #[Api(since: '1.0')]
 final readonly class InlineFileAttachment

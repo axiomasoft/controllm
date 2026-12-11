@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
-use Packman\Attributes\Api;
 use Illuminate\Support\Str;
+use Packman\Attributes\Api;
 
 /** Allocate before a retryable transaction; no external identity changes during SQL retry. */
 #[Api(since: '1.0')]

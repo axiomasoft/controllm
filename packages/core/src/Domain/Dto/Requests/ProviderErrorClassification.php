@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Enums\ProviderErrorCode;
 use ControLlm\Domain\Enums\ProviderErrorKind;
+use Packman\Attributes\Api;
 
 /**
  * Structured HTTP error classification for FinOps / routing / failover orchestration (P2.4).

@@ -28,7 +28,7 @@ final readonly class ExecutionTargetSnapshot
     {
         $account = $target->account;
         if ($account === null) {
-            throw new \InvalidArgumentException('Цель AgentHub не привязана к аккаунту.');
+            throw new InvalidArgumentException('Цель AgentHub не привязана к аккаунту.');
         }
 
         $allowedEfforts = $target->effectiveAllowedEfforts();
@@ -37,7 +37,7 @@ final readonly class ExecutionTargetSnapshot
         $remoteKind = match ($account->execution_via) {
             'agenthub_cli' => 'cli',
             'agenthub_api' => 'api',
-            default => throw new \InvalidArgumentException('Цель AgentHub поддерживает только execution_via agenthub_cli или agenthub_api.'),
+            default => throw new InvalidArgumentException('Цель AgentHub поддерживает только execution_via agenthub_cli или agenthub_api.'),
         };
         $metered = $billingMode === 'metered_api';
         $capabilities = $target->effectiveCapabilities();
@@ -47,13 +47,13 @@ final readonly class ExecutionTargetSnapshot
             || ! in_array([$remoteKind, $billingMode], [['cli', 'subscription_quota'], ['api', 'metered_api']], true)
             || ($attached && (($capabilities['supports_attachments'] ?? false) !== true
                 || ($metered && ($capabilities['normalized_files'] ?? false) !== true)))) {
-            throw new \InvalidArgumentException('Цель AgentHub не поддерживает этот режим, усилие или условия тарификации.');
+            throw new InvalidArgumentException('Цель AgentHub не поддерживает этот режим, усилие или условия тарификации.');
         }
 
         $connectionId = $account->remote_connection_id;
         $remoteAccountId = $account->remote_account_id;
         if (! is_string($connectionId) || $connectionId === '' || ! is_string($remoteAccountId) || $remoteAccountId === '') {
-            throw new \InvalidArgumentException('Цель AgentHub требует непустых remote_connection_id и remote_account_id.');
+            throw new InvalidArgumentException('Цель AgentHub требует непустых remote_connection_id и remote_account_id.');
         }
 
         $pricing = null;

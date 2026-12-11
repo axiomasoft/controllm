@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
-use Packman\Attributes\Api;
+use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
-use ControLlm\Application\Schema\CanonicalJson;
+use Packman\Attributes\Api;
 
 /**
  * Immutable pricing snapshot (Schema v2 with v1 backwards compatibility).

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Prompt;
 
 use Packman\Attributes\Api;
+
 /**
  * Промт одного вызова. `systemPart` — байт-в-байт стабильная между вызовами системная
  * часть (композиция правил + блок схем): база implicit-кэша всех провайдеров

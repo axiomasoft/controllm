@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Prompt;
 
-use Packman\Attributes\Api;
 use Carbon\CarbonImmutable;
+use Packman\Attributes\Api;
 
 /**
  * Ссылка на файл, загруженный провайдеру через Files API (Gemini: 48ч TTL).

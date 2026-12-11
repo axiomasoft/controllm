@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Routing;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
 use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
 use ControLlm\Infrastructure\Eloquent\LlmRoutingPolicy;
+use Packman\Attributes\Api;
 
 /**
  * Resolved execution target, policy, pricing snapshot, and call configuration.

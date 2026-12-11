@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\AgentHub;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Dto\Requests\FinancialAmount;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
 use ControLlm\Domain\Enums\OperationPurpose;
+use Packman\Attributes\Api;
 
 #[Api(since: '1.0')]
 final class AgentHubPricing

@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Routing;
 
+use ControLlm\Contracts\Execution\RetryEligibilityPolicy;
 use ControLlm\Domain\Enums\ReceiptOutcome;
 use Packman\Attributes\Api;
 
 /**
- * Immutable candidate snapshot for {@see \ControLlm\Contracts\Execution\RetryEligibilityPolicy}.
+ * Immutable candidate snapshot for {@see RetryEligibilityPolicy}.
  */
 #[Api(since: '1.0')]
 final readonly class RetryCandidate

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Prompt;
 
 use Packman\Attributes\Api;
+
 /**
  * Результат композиции системной части шага (`PromptComposer`). `systemPart` —
  * байт-в-байт стабильный между вызовами вход `LlmPrompt::systemPart` (implicit-cache префикс); `rulesHash` — `sha256(systemPart)` (`rules_hash`, инвалидация

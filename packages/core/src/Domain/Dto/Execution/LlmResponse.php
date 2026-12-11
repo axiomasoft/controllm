@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Execution;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Enums\FinishReason;
+use Packman\Attributes\Api;
 
 /**
  * Нетипизированный текстовый ответ провайдера. `raw` — сырой текст ответа.

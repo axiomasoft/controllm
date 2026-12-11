@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Routing;
 
+use ControLlm\Contracts\Routing\TargetEligibilityRule;
 use Packman\Attributes\Api;
 
 /**
- * Verdict returned by a {@see \ControLlm\Contracts\Routing\TargetEligibilityRule}.
+ * Verdict returned by a {@see TargetEligibilityRule}.
  */
 #[Api(since: '1.0')]
 final readonly class RuleVerdict

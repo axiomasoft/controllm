@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
-use Packman\Attributes\Api;
 use ControLlm\Application\Schema\CanonicalJson;
+use Packman\Attributes\Api;
 
 /** Output excludes thinking; pricing declares whether thinking is already billed with output. */
 #[Api(since: '1.0')]

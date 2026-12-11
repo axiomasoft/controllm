@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Cache;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
 use ControLlm\Errors\OperationDenied;
+use Packman\Attributes\Api;
 
 /** Explicit, account-scoped catalog snapshot. No inference from a provider/model name. */
 #[Api(since: '1.0')]

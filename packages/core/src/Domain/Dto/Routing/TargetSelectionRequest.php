@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Routing;
 
-use Packman\Attributes\Api;
-use ControLlm\Domain\Enums\ComplexityTier;
 use ControLlm\Contracts\Prompts\LlmPurpose;
+use ControLlm\Domain\Enums\ComplexityTier;
+use Packman\Attributes\Api;
 
 /**
  * Input specification for SmartTargetResolver::resolve().
@@ -20,6 +20,7 @@ final readonly class TargetSelectionRequest
 
     /**
      * @param  list<string>  $excludedAccountIds
+     * @param  list<string>  $excludedTargetIds
      */
     public function __construct(
         public string $docType,
@@ -36,6 +37,7 @@ final readonly class TargetSelectionRequest
         public bool $isScanned = false,
         public bool $hasNonApiStepsInPlan = false,
         public ?string $spendScopeKey = null,
+        public array $excludedTargetIds = [],
     ) {
         if ($docType === '') {
             throw new \InvalidArgumentException('TargetSelectionRequest requires non-empty docType.');
@@ -83,6 +85,32 @@ final readonly class TargetSelectionRequest
             isScanned: $this->isScanned,
             hasNonApiStepsInPlan: $this->hasNonApiStepsInPlan,
             spendScopeKey: $this->spendScopeKey,
+            excludedTargetIds: $this->excludedTargetIds,
+        );
+    }
+
+    public function withExcludedTargetId(string $targetId): self
+    {
+        if (in_array($targetId, $this->excludedTargetIds, true)) {
+            return $this;
+        }
+
+        return new self(
+            docType: $this->docType,
+            purpose: $this->purpose,
+            tier: $this->tier,
+            requiresRawPdfVision: $this->requiresRawPdfVision,
+            estimatedInputTokens: $this->estimatedInputTokens,
+            estimatedOutputTokens: $this->estimatedOutputTokens,
+            pageCount: $this->pageCount,
+            expectedPrefixReuses: $this->expectedPrefixReuses,
+            excludedAccountIds: $this->excludedAccountIds,
+            preferredMode: $this->preferredMode,
+            isBackgroundRun: $this->isBackgroundRun,
+            isScanned: $this->isScanned,
+            hasNonApiStepsInPlan: $this->hasNonApiStepsInPlan,
+            spendScopeKey: $this->spendScopeKey,
+            excludedTargetIds: [...$this->excludedTargetIds, $targetId],
         );
     }
 }

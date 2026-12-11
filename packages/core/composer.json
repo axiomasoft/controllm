@@ -27,7 +27,9 @@
     },
     "autoload": {
         "psr-4": {
-            "ControLlm\\": "src/"
+            "ControLlm\\": "src/",
+            "ControLlm\\Database\\Factories\\": "database/factories/",
+            "ControLlm\\Database\\Seeders\\": "database/seeders/"
         }
     },
     "extra": {

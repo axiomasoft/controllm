@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Reporting;
 
-use Packman\Attributes\Api;
 use Carbon\CarbonImmutable;
+use Packman\Attributes\Api;
 
 /**
  * Подпись цифры расхода: откуда взята, с каким лагом, за

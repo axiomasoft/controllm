@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Reporting;
 
 use Packman\Attributes\Api;
+
 /**
  * Одна строка отчёта расхода (`ai:cost-report`) — агрегат за окно по `(provider, model, purpose)`
  * + посчитанная экономия explicit-кэша (`LlmSpendReporter::report()`).

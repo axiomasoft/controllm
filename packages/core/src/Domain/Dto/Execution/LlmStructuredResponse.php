@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Execution;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Enums\FinishReason;
+use Packman\Attributes\Api;
 
 /**
  * Ответ structured generation — `$data` decoded JSON ПО СХЕМЕ, ещё не

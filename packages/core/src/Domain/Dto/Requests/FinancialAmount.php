@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Requests;
 
 use Packman\Attributes\Api;
+
 /** Exact nonnegative numeric(24,8) currency amount. Never accepts float or exponent notation. */
 #[Api(since: '1.0')]
 final readonly class FinancialAmount

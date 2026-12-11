@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace ControLlm\Errors;
 
+use ControLlm\Contracts\Transport\PreparedTransport;
 use Packman\Attributes\Api;
 use RuntimeException;
 use Throwable;
 
 /**
- * Thrown by a {@see \ControLlm\Contracts\Transport\PreparedTransport} when the dispatch window expired before wire send.
+ * Thrown by a {@see PreparedTransport} when the dispatch window expired before wire send.
  */
 #[Api(since: '1.0')]
 final class DispatchWindowExpiredException extends RuntimeException

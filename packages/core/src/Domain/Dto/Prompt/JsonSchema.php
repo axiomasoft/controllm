@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Prompt;
 
 use Packman\Attributes\Api;
+
 /**
  * `responseJsonSchema` для structured output — обёртка над массивом от
  * `JsonSchemaGenerator`. Держим доменной DTO, а не сырым `array`/фреймворковым

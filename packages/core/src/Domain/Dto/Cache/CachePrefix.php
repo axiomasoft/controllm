@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Cache;
 
-use Packman\Attributes\Api;
-use ControLlm\Domain\Dto\Requests\PromptSnapshot;
 use ControLlm\Application\Schema\CanonicalJson;
+use ControLlm\Domain\Dto\Requests\PromptSnapshot;
+use Packman\Attributes\Api;
 
 /** The complete immutable prefix; task instructions remain a separate user part. */
 #[Api(since: '1.0')]

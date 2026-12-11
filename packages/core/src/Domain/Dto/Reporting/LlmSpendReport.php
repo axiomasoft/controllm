@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Reporting;
 
-use Packman\Attributes\Api;
 use Illuminate\Support\Collection;
+use Packman\Attributes\Api;
 
 /**
  * Итог `LlmSpendReporter::report` — строки + суммы за окно; форматирование валют и печать

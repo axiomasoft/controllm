@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\Errors;
 
+use ControLlm\Application\Providers\ProviderDriverRegistry;
 use Override;
 use Packman\Attributes\Api;
 use Packman\Errors\Data\ErrorDescriptor;
@@ -11,7 +12,7 @@ use Packman\Errors\Enums\ErrorCategory;
 use Packman\Errors\Exceptions\CodedException;
 
 /**
- * Thrown when a provider driver key cannot be resolved by {@see \ControLlm\Application\Providers\ProviderDriverRegistry}.
+ * Thrown when a provider driver key cannot be resolved by {@see ProviderDriverRegistry}.
  */
 #[Api(since: '1.0')]
 final class UnknownProviderDriver extends CodedException

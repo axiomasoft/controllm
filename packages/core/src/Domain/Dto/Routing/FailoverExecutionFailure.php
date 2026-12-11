@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Routing;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Dto\Requests\ProviderErrorClassification;
+use Packman\Attributes\Api;
 
 /**
  * Explicit terminal or deferred failure returned by SmartTargetResolver::resolveWithFailover()

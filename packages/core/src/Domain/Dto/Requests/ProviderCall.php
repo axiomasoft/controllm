@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
-use Packman\Attributes\Api;
 use ControLlm\Domain\Enums\OperationPurpose;
+use Packman\Attributes\Api;
 
 /** Immutable pre-read, revalidated under account → period → request/call locks before writes. */
 #[Api(since: '1.0')]

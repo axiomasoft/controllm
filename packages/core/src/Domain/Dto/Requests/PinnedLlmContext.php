@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
-use Packman\Attributes\Api;
 use ControLlm\Application\Schema\CanonicalJson;
+use Packman\Attributes\Api;
 
 /** Contains identifiers, never credentials. No route/config lookup on resume. */
 #[Api(since: '1.0')]

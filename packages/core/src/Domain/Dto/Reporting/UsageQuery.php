@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Reporting;
 
-use Packman\Attributes\Api;
 use Carbon\CarbonInterface;
+use Packman\Attributes\Api;
 
 /**
  * Запрос к источнику расхода: полуинтервал `[from, to)`

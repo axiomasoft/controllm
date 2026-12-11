@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Routing;
 
+use ControLlm\Contracts\Execution\RetryEligibilityPolicy;
 use Packman\Attributes\Api;
 
 /**
- * Decision returned by a {@see \ControLlm\Contracts\Execution\RetryEligibilityPolicy}.
+ * Decision returned by a {@see RetryEligibilityPolicy}.
  */
 #[Api(since: '1.0')]
 final readonly class RetryDecision

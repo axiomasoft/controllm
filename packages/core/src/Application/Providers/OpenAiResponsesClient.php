@@ -27,6 +27,30 @@ final readonly class OpenAiResponsesClient implements ProviderWireCodec
 {
     private const array VALID_EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh'];
 
+    /** @var list<string> */
+    private const array ALLOWED_EFFORTS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+    public static function isAllowedEffort(string $model, string $effort): bool
+    {
+        if (! in_array($effort, self::ALLOWED_EFFORTS, true)) {
+            return false;
+        }
+
+        return $effort !== 'none' || self::supportsEffortNone($model);
+    }
+
+    public static function supportsEffortNone(string $model): bool
+    {
+        $normalized = strtolower($model);
+        foreach (['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'o1', 'o3', 'o4'] as $reasoningOnlyPrefix) {
+            if ($normalized === $reasoningOnlyPrefix || str_starts_with($normalized, $reasoningOnlyPrefix.'-')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function __construct(
         private string $origin = 'https://api.openai.com',
         private WireOptions $wireOptions = new WireOptions,
