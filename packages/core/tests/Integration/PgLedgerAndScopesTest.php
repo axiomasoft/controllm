@@ -135,9 +135,9 @@ it('enforces S-1 single claim and S-5 transport outcome safety on PG17', functio
     $first = $gate->claimSend($auth, $wire);
     $second = $gate->claimSend($auth, $wire);
 
-    expect($first->isClaimed())->toBeTrue()
-        ->and($first->prepared)->not->toBeNull()
-        ->and($second->isClaimed())->toBeFalse()
+    expect($first->transport)->not->toBeNull()
+        ->and($first->denial)->toBeNull()
+        ->and($second->transport)->toBeNull()
         ->and($second->denial)->toBe(ProviderSendDenial::AlreadyClaimed);
 
     $gate->recordTransportOutcome(
@@ -191,7 +191,7 @@ it('enforces S-4 interruptLocked semantics and TOCTOU safety on PG17', function 
 
     /** @var DirectSendGate $gate */
     $gate = $this->app->make(DirectSendGate::class);
-    expect($gate->claimSend($authClaimed, $wireClaimed)->isClaimed())->toBeTrue();
+    expect($gate->claimSend($authClaimed, $wireClaimed)->transport)->not->toBeNull();
 
     $this->db->transaction(function () use ($requests, $authClaimed): void {
         $call = $requests->get($authClaimed->physicalCallId);
@@ -295,7 +295,7 @@ it('enforces PG17 triggers, jsonb criteria checks, append-only actions, and bann
     expect(fn () => $this->db->update("UPDATE {$actionsTable} SET reason = 'tampered'"))
         ->toThrow(QueryException::class, 'append-only');
     expect(fn () => $this->db->delete("DELETE FROM {$actionsTable}"))
-        ->toThrow(QueryException::class, 'append-only');
+        ->toThrow(QueryException::class, 'Financial provenance is immutable');
 
     // 2. accounts_banned_tier_check blocks free_noncommercial
     expect(fn () => $this->db->update(
@@ -314,7 +314,7 @@ it('enforces PG17 triggers, jsonb criteria checks, append-only actions, and bann
     ));
     /** @var DirectSendGate $gate */
     $gate = $this->app->make(DirectSendGate::class);
-    expect($gate->claimSend($auth, $wire)->isClaimed())->toBeTrue();
+    expect($gate->claimSend($auth, $wire)->transport)->not->toBeNull();
 
     expect(fn () => $this->db->update(
         "UPDATE {$this->tbl('provider_calls')} SET wire_fingerprint = repeat('f', 64) WHERE physical_call_id = ?",
@@ -352,6 +352,7 @@ it('enforces PG17 triggers, jsonb criteria checks, append-only actions, and bann
         'input_mode' => 'text',
         'criteria' => ['min_pages' => 1, 'max_pages' => 10],
     ]);
+    $policy->refresh();
     expect((int) $policy->revision)->toBe(1);
     $policy->priority = 2;
     $policy->save();

@@ -77,7 +77,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/core",
-                "reference": "4ee1537afcf9081f8de1d73eda5e1319fe40c7b5"
+                "reference": "076a5fddb57dde89259727e24d02901f3554e0dd"
             },
             "require": {
                 "axiomasoft/packman": "^0.1.2",
@@ -131,7 +131,9 @@
             },
             "autoload": {
                 "psr-4": {
-                    "ControLlm\\": "src/"
+                    "ControLlm\\": "src/",
+                    "ControLlm\\Database\\Factories\\": "database/factories/",
+                    "ControLlm\\Database\\Seeders\\": "database/seeders/"
                 }
             },
             "license": [

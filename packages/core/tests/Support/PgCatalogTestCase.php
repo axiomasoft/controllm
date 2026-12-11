@@ -61,7 +61,7 @@ abstract class PgCatalogTestCase extends TestCase
         $app['config']->set('controllm.connection', 'pgsql');
         $app['config']->set('controllm.agenthub.webhook_route_enabled', true);
         $app['config']->set('controllm.agenthub.webhook_secret', 'whsec_test_secret_12345');
-        $app['config']->set('controllm.credentials.test_direct_key', 'sk-test-direct-secret');
+        $app['config']->set('controllm_credentials.test_direct_key', 'sk-test-direct-secret');
     }
 
     protected function setUp(): void

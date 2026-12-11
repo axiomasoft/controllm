@@ -99,9 +99,9 @@ final readonly class SmartTargetResolver
         $clock = ($now ?? CarbonImmutable::now('UTC'))->utc();
         $routingSettings = $this->settings->routing();
         $budgetSettings = $this->budgetPolicy->resolve($this->settings);
-        $staticPlan = $this->prepareStaticPlan($request, $routingSettings);
 
         $this->accounts->reactivateExpiredQuotaExhausted($clock);
+        $staticPlan = $this->prepareStaticPlan($request, $routingSettings);
 
         return $this->evaluateLockedPlan(
             request: $request,

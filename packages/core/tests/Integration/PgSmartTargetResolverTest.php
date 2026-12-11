@@ -172,6 +172,11 @@ it('enforces I-1 zero pg_locks advisory locks during sendOnce and runs Static ru
         /** @param array<string, mixed> $observed */
         public function __construct(private readonly Connection $db, private array &$observed) {}
 
+        public function key(): string
+        {
+            return 'test_static_observer';
+        }
+
         public function evaluate(TargetCandidate $candidate, RoutingContext $context): RuleVerdict
         {
             $this->observed['txLevel'] = $this->db->transactionLevel();
@@ -184,8 +189,8 @@ it('enforces I-1 zero pg_locks advisory locks during sendOnce and runs Static ru
     };
 
     $pipeline = new RoutingRulePipeline(
-        options: new RoutingOptions,
-        eligibilityRules: [$staticRule],
+        routingOptions: new RoutingOptions,
+        hostEligibilityRules: [$staticRule],
     );
 
     $resolver = new SmartTargetResolver(
@@ -277,9 +282,13 @@ it('evaluates I-3 quota windows and auto-reactivates expired quota_exhausted acc
     [$provider, $model, $acc1, $acc2, $target1, $target2] = seedRoutingGraph($this, 'openai');
 
     $clock = CarbonImmutable::parse('2026-12-12T12:00:00+00:00');
+    $acc1->billing_mode = 'subscription_quota';
     $acc1->status = 'quota_exhausted';
     $acc1->cooldown_until = $clock->subMinutes(5);
     $acc1->save();
+
+    $acc2->billing_mode = 'subscription_quota';
+    $acc2->save();
 
     // Put exhausted 5h snapshot on acc2 so acc1 (after auto-reactivation) wins deterministically
     LlmAccountQuotaSnapshot::on('pgsql')->create([
@@ -314,18 +323,24 @@ it('enforces I-4 Gemini 402 billing group pause and post-claim top-up guard on P
         /** @param list<string> $pausedGroups */
         public function __construct(private array &$pausedGroups) {}
 
+        public function notifyAllRoutesExhausted(array $accountSummaries, int $pendingDocuments, ?CarbonImmutable $nextRetryAt): void {}
+
+        public function notifyAllRoutesRecovered(string $resolvedLabel, string $modelKey, bool $force = false): void {}
+
         public function notifyBillingGroupPaused(string $billingGroupId, array $affectedLabels, string $reason): void
         {
             $this->pausedGroups[] = $billingGroupId;
         }
 
+        public function notifyBillingGroupRecovered(string $billingGroupId, array $recoveredLabels, string $topUpUsd, string $actor): void {}
+
         public function notifySpendGuardPaused(string $dedupKey, string $title, string $details): void {}
 
-        public function notifyCooldown(string $dedupKey, string $title, string $details): void {}
+        public function notifyBillingDriftWarning(string $accountId, string $accountLabel, string $driftPct, string $ledgerUsd, string $providerUsd): void {}
 
-        public function notifyAccountRecovered(string $accountLabel, string $modelKey): void {}
+        public function notifyLowBalance(string $accountId, string $accountLabel, string $remainingUsd, bool $critical): void {}
 
-        public function notifyRoutesExhausted(string $scopeKey, string $purpose, string $details): void {}
+        public function notifyTopUpRecorded(string $accountLabel, string $topUpUsd, string $actor, string $currentStatus): void {}
     };
 
     $resolver = new SmartTargetResolver(
@@ -449,14 +464,14 @@ it('enforces S-7 AgentHub webhook HMAC verification and webhook_event_ids dedupl
         pricing: new PricingSnapshot('USD', 'catalog/2', OperationPurpose::Generate, 500, 500, 0, true, 1000, 2000, 0, 0, 0, 0, 0, 'test', '2030-01-01T00:00:00+00:00'),
         consumerCorrelationId: 'corr-s7',
     );
-    $wire = new ProviderWireRequest($plan, 'POST', 'https://api.openai.com/v1/responses', 'https://api.openai.com', ['input' => 'webhook'], AuthHeaderScheme::Bearer);
+    $wire = new ProviderWireRequest($plan, 'POST', 'https://api.openai.com/v1/responses', 'https://api.openai.com', ['input' => 'webhook'], authScheme: AuthHeaderScheme::Bearer);
     $auth = $this->db->transaction(fn () => $requests->authorize($plan, (string) Str::uuid(), 1, $periodId, wire: $wire));
 
     $jobId = (string) Str::uuid();
     $eventId = (string) Str::uuid();
     $this->db->insert(
-        "INSERT INTO {$this->tbl('async_operations')} (physical_call_id, connection_id, operation_kind, idempotency_key, request_sha256, remote_job_id, remote_status)
-         VALUES (?, 'default', 'agenthub_job', ?, decode(repeat('ab', 32), 'hex'), ?, 'running')",
+        "INSERT INTO {$this->tbl('async_operations')} (physical_call_id, connection_id, operation_kind, idempotency_key, request_sha256, remote_job_id, remote_status, deadline_at)
+         VALUES (?, 'default', 'agenthub_job', ?, decode(repeat('ab', 32), 'hex'), ?, 'running', clock_timestamp() + interval '1 hour')",
         [$auth->physicalCallId, 'idem-'.$auth->physicalCallId, $jobId],
     );
 
