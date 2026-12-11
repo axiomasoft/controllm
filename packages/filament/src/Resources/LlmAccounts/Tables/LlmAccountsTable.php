@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ControLlm\Filament\Resources\LlmAccounts\Tables;
+
+use ControLlm\Database\SchemaTables;
+use ControLlm\Filament\Resources\LlmAccounts\Actions\ActivateLlmAccountUiAction;
+use ControLlm\Filament\Resources\LlmAccounts\Actions\RecordAccountTopUpUiAction;
+use ControLlm\Filament\Resources\LlmAccounts\Schemas\LlmAccountForm;
+use ControLlm\Infrastructure\Eloquent\LlmAccount;
+use ControLlm\Infrastructure\Eloquent\LlmAccountQuotaSnapshot;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Packman\Attributes\Api;
+
+#[Api(since: '1.0')]
+final class LlmAccountsTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(static function (Builder $query): Builder {
+                $accountsTable = SchemaTables::table('accounts');
+                $callsTable = SchemaTables::table('provider_calls');
+                $resTable = SchemaTables::table('budget_reservations');
+                $periodsTable = SchemaTables::table('budget_periods');
+
+                $usage = DB::table($callsTable.' as c')
+                    ->join($resTable.' as b', 'b.id', '=', 'c.reservation_id')
+                    ->join($periodsTable.' as p', 'p.id', '=', 'b.period_id')
+                    ->whereColumn('p.account_id', $accountsTable.'.budget_account_id')
+                    ->selectRaw("count(*) AS total_calls,
+                        coalesce(sum((c.usage->>'uncached_input')::bigint + (c.usage->>'cached_input')::bigint) FILTER (WHERE c.usage IS NOT NULL AND c.usage_status<>'unknown'), 0)::bigint AS total_input_tokens,
+                        coalesce(sum((c.usage->>'output')::bigint + coalesce((c.usage->>'thinking')::bigint, 0)) FILTER (WHERE c.usage IS NOT NULL AND c.usage_status<>'unknown'), 0)::bigint AS total_output_tokens");
+
+                $query->with(['provider', 'quotaSnapshots']);
+                $query->getQuery()
+                    ->leftJoinLateral($usage, 'account_usage')
+                    ->select($accountsTable.'.*', 'account_usage.total_calls', 'account_usage.total_input_tokens', 'account_usage.total_output_tokens');
+
+                return $query;
+            })
+            ->defaultSort('label')
+            ->columns([
+                TextColumn::make('label')
+                    ->label('Account')
+                    ->searchable()
+                    ->sortable()
+                    ->description(static fn (LlmAccount $record): string => $record->budget_account_id),
+                TextColumn::make('provider.code')
+                    ->label('Provider')
+                    ->badge()
+                    ->sortable(),
+                TextColumn::make('execution_via')
+                    ->label('Channel')
+                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmAccountForm::EXECUTION_VIA[$state] ?? $state))
+                    ->badge()
+                    ->visibleFrom('md'),
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmAccountForm::STATUSES[$state] ?? $state))
+                    ->badge()
+                    ->color(static fn (?string $state): string => match ($state) {
+                        'active' => 'success',
+                        'cooldown' => 'warning',
+                        'disabled' => 'gray',
+                        default => 'danger',
+                    })
+                    ->sortable(),
+                TextColumn::make('estimated_remaining')
+                    ->label('Balance / Quota')
+                    ->state(static function (LlmAccount $record): string {
+                        if ($record->billing_mode === 'subscription_quota') {
+                            /** @var LlmAccountQuotaSnapshot|null $snapshot */
+                            $snapshot = $record->quotaSnapshots->sortByDesc('synced_at')->first();
+                            if ($snapshot === null) {
+                                return '— (subscription)';
+                            }
+
+                            $w5 = $snapshot->window_5h_used_fraction !== null
+                                ? sprintf('%.0f%%', $snapshot->window_5h_used_fraction * 100)
+                                : $snapshot->window_5h_state;
+                            $w7 = $snapshot->window_7d_used_fraction !== null
+                                ? sprintf('%.0f%%', $snapshot->window_7d_used_fraction * 100)
+                                : $snapshot->window_7d_state;
+
+                            return "— (subscription · 5h: {$w5}, 7d: {$w7})";
+                        }
+
+                        if ($record->provider_reported_spent_micros !== null) {
+                            $spent = '$'.bcdiv((string) $record->provider_reported_spent_micros, '1000000', 2);
+                            $remaining = $record->estimatedRemainingMicros();
+
+                            return $remaining === null
+                                ? "Spent: {$spent}"
+                                : 'Rem: $'.bcdiv((string) $remaining, '1000000', 2)." (spent {$spent})";
+                        }
+
+                        $remaining = $record->estimatedRemainingMicros();
+
+                        return $remaining === null ? '— (no API billing)' : '$'.bcdiv((string) $remaining, '1000000', 2);
+                    }),
+                TextColumn::make('usage_tokens')
+                    ->label('Calls / Tokens')
+                    ->state(static function (LlmAccount $record): string {
+                        $rawCalls = $record->getAttribute('total_calls');
+                        $rawIn = $record->getAttribute('total_input_tokens');
+                        $rawOut = $record->getAttribute('total_output_tokens');
+                        $calls = is_numeric($rawCalls) ? (int) $rawCalls : 0;
+                        $inTok = is_numeric($rawIn) ? (int) $rawIn : 0;
+                        $outTok = is_numeric($rawOut) ? (int) $rawOut : 0;
+                        if ($calls === 0) {
+                            return '0 calls';
+                        }
+
+                        return sprintf('%d · in %s / out %s', $calls, number_format($inTok, 0, '.', ' '), number_format($outTok, 0, '.', ' '));
+                    })
+                    ->visibleFrom('md'),
+                TextColumn::make('concurrency')
+                    ->label('Slots')
+                    ->state(static fn (LlmAccount $record): string => "{$record->active_inflight}/{$record->max_concurrency}")
+                    ->visibleFrom('md'),
+                IconColumn::make('locally_enabled')
+                    ->label('Enabled')
+                    ->boolean(),
+                IconColumn::make('is_available_remote')
+                    ->label('Remote')
+                    ->boolean()
+                    ->visibleFrom('lg'),
+                TextColumn::make('last_synced_at')
+                    ->label('Synced')
+                    ->dateTime()
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('execution_via')
+                    ->label('Channel')
+                    ->options(LlmAccountForm::EXECUTION_VIA),
+                SelectFilter::make('billing_mode')
+                    ->label('Billing mode')
+                    ->options(LlmAccountForm::BILLING_MODES),
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options(LlmAccountForm::STATUSES),
+                TernaryFilter::make('locally_enabled')
+                    ->label('Locally enabled'),
+            ])
+            ->recordActions([
+                ActivateLlmAccountUiAction::make(),
+                RecordAccountTopUpUiAction::make(),
+                ViewAction::make(),
+                EditAction::make(),
+            ]);
+    }
+}

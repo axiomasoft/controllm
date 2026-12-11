@@ -1,0 +1,262 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ControLlm\Filament\Resources\LlmRoutingPolicies\Schemas;
+
+use Closure;
+use ControLlm\Database\SchemaTables;
+use ControLlm\Domain\Enums\ComplexityTier;
+use ControLlm\Domain\Enums\OperationPurpose;
+use ControLlm\Filament\ControLlmPlugin;
+use ControLlm\Filament\Resources\LlmModels\Schemas\LlmModelForm;
+use ControLlm\Infrastructure\Eloquent\LlmAccount;
+use ControLlm\Infrastructure\Eloquent\LlmModel;
+use ControLlm\Infrastructure\Eloquent\LlmRoutingPolicy;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Validation\Rule;
+use Packman\Attributes\Api;
+
+#[Api(since: '1.0')]
+final class LlmRoutingPolicyForm
+{
+    public const array EXECUTION_VIA = [
+        'agenthub_cli' => 'AgentHub CLI (subscription)',
+        'agenthub_api' => 'AgentHub API',
+        'direct_api' => 'Direct API',
+    ];
+
+    public const array INPUT_MODES = [
+        'windowed_structured' => 'Windowed structured',
+        'attached_document_dialogue' => 'Attached document (AgentHub)',
+        'whole_pdf_interactions' => 'Whole PDF (Interactions / Files)',
+        'hybrid_mapper' => 'Hybrid mapper',
+    ];
+
+    public const array SERVICE_TIERS = [
+        'standard' => 'Standard (1.0x)',
+        'bg_2h' => 'Background 2h (0.7x)',
+        'bg_8h' => 'Background 8h (0.6x)',
+        'batch' => 'Batch (0.5x)',
+        'flex' => 'Flex',
+        'priority' => 'Priority',
+    ];
+
+    /** @return array<string, string> */
+    public static function complexityTierOptions(): array
+    {
+        $options = [];
+        foreach (ComplexityTier::cases() as $tier) {
+            $options[$tier->value] = $tier->label();
+        }
+
+        return $options;
+    }
+
+    /** @return array<string, string> */
+    public static function purposeOptions(): array
+    {
+        $options = [];
+        foreach (OperationPurpose::cases() as $purpose) {
+            $options[$purpose->value] = $purpose->value;
+        }
+
+        return $options;
+    }
+
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Scope & Priority')
+                    ->schema([
+                        Select::make('scope_key')
+                            ->label('Scope')
+                            ->options(static fn (): array => ControLlmPlugin::get()->getPromptScopePresentation()->scopeOptions())
+                            ->default('any')
+                            ->required(),
+                        TextInput::make('purpose')
+                            ->label('Purpose')
+                            ->datalist(array_keys(self::purposeOptions()))
+                            ->required()
+                            ->maxLength(64),
+                        Select::make('complexity_tier')
+                            ->label('Complexity tier')
+                            ->options(self::complexityTierOptions())
+                            ->default(ComplexityTier::Any->value)
+                            ->required(),
+                        TextInput::make('priority')
+                            ->label('Priority (lower = higher)')
+                            ->numeric()
+                            ->integer()
+                            ->default(0)
+                            ->required()
+                            ->rules([
+                                static fn (Get $get, ?LlmRoutingPolicy $record): mixed => Rule::unique(SchemaTables::table('routing_policies'), 'priority')
+                                    ->where(static function (QueryBuilder $query) use ($get): QueryBuilder {
+                                        $scopeKey = is_scalar($get('scope_key')) ? (string) $get('scope_key') : '';
+                                        $purpose = is_scalar($get('purpose')) ? (string) $get('purpose') : '';
+                                        $tier = is_scalar($get('complexity_tier')) ? (string) $get('complexity_tier') : '';
+
+                                        return $query
+                                            ->where('scope_key', $scopeKey)
+                                            ->where('purpose', $purpose)
+                                            ->where('complexity_tier', $tier);
+                                    })
+                                    ->ignore($record?->id),
+                            ]),
+                        Toggle::make('is_active')
+                            ->label('Active')
+                            ->default(true)
+                            ->required(),
+                    ])
+                    ->columns(2),
+
+                Section::make('Model, Channel & Execution Mode')
+                    ->schema([
+                        Select::make('model_id')
+                            ->label('LLM Model')
+                            ->options(static function (?LlmRoutingPolicy $record): array {
+                                $query = LlmModel::query()
+                                    ->where('is_active', true);
+
+                                if ($record !== null) {
+                                    $query->orWhere('id', $record->model_id);
+                                }
+
+                                $base = $query->getQuery();
+                                $base->orderBy('sort_order')->orderBy('model_key');
+
+                                return $query
+                                    ->get(['id', 'model_key', 'display_name'])
+                                    ->mapWithKeys(static fn (LlmModel $model): array => [
+                                        $model->id => "{$model->model_key} — {$model->display_name}",
+                                    ])
+                                    ->all();
+                            })
+                            ->searchable()
+                            ->live()
+                            ->required(),
+                        Select::make('preferred_execution_via')
+                            ->label('Preferred channel')
+                            ->options(self::EXECUTION_VIA)
+                            ->placeholder('Any available channel')
+                            ->nullable(),
+                        Select::make('pinned_account_id')
+                            ->label('Pinned account (optional)')
+                            ->options(static function (): array {
+                                $query = LlmAccount::query();
+                                $query->getQuery()->orderBy('label');
+
+                                return $query->pluck('label', 'id')->all();
+                            })
+                            ->searchable()
+                            ->placeholder('Auto-select by quota and balance')
+                            ->nullable(),
+                        Select::make('input_mode')
+                            ->label('Input mode')
+                            ->options(self::INPUT_MODES)
+                            ->default('windowed_structured')
+                            ->required(),
+                        Select::make('service_tier')
+                            ->label('Service tier')
+                            ->options(self::SERVICE_TIERS)
+                            ->default('standard')
+                            ->required(),
+                        Select::make('effort')
+                            ->label('Reasoning effort')
+                            ->options(static function (Get $get): array {
+                                $modelId = $get('model_id');
+                                if (! is_numeric($modelId)) {
+                                    return LlmModelForm::EFFORTS;
+                                }
+
+                                $model = LlmModel::query()->find((int) $modelId);
+                                if ($model === null || $model->allowed_efforts === []) {
+                                    return LlmModelForm::EFFORTS;
+                                }
+
+                                $options = [];
+                                foreach ($model->allowed_efforts as $allowed) {
+                                    $options[$allowed] = LlmModelForm::EFFORTS[$allowed] ?? $allowed;
+                                }
+
+                                return $options;
+                            })
+                            ->placeholder('Model default')
+                            ->nullable()
+                            ->rules([
+                                static fn (Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                    if ($value === null || $value === '') {
+                                        return;
+                                    }
+
+                                    $modelId = $get('model_id');
+                                    if (! is_numeric($modelId)) {
+                                        return;
+                                    }
+
+                                    $model = LlmModel::query()->find((int) $modelId);
+                                    if ($model === null || ! is_scalar($value)) {
+                                        return;
+                                    }
+
+                                    $effort = (string) $value;
+                                    if (! in_array($effort, $model->allowed_efforts, true)) {
+                                        $allowed = implode(', ', $model->allowed_efforts);
+                                        $fail("Effort '{$effort}' is not supported by {$model->model_key} (allowed: {$allowed}).");
+                                    }
+                                },
+                            ]),
+                    ])
+                    ->columns(2),
+
+                Section::make('Page, Cost & Vision Constraints')
+                    ->schema([
+                        TextInput::make('criteria.min_pages')
+                            ->label('Min pages')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->nullable(),
+                        TextInput::make('criteria.max_pages')
+                            ->label('Max pages')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->nullable()
+                            ->rules([
+                                static fn (Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                    $minPages = $get('criteria.min_pages');
+                                    if (is_numeric($minPages) && is_numeric($value) && (int) $value < (int) $minPages) {
+                                        $fail('Max pages must be greater than or equal to min pages.');
+                                    }
+                                },
+                            ]),
+                        TextInput::make('max_output_tokens')
+                            ->label('Max output tokens')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->nullable(),
+                        TextInput::make('max_cost_usd_micros')
+                            ->label('Max cost per call (microUSD)')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->nullable(),
+                        Toggle::make('criteria.requires_raw_pdf_vision')
+                            ->label('Requires Native PDF Vision')
+                            ->default(false)
+                            ->required(),
+                    ])
+                    ->columns(2),
+            ]);
+    }
+}
