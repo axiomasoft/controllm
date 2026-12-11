@@ -1,0 +1,40 @@
+{
+    "name": "axiomasoft/controllm-proxyma-bridge",
+    "description": "ControLlm Proxyma bridge — governed egress transport, dispatch proof verification, and joint lock coordination.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.4 <8.7",
+        "axiomasoft/controllm-core": "self.version",
+        "axiomasoft/packman": "^0.1.2",
+        "axiomasoft/packman-plugins": "^0.1.2",
+        "axiomasoft/proxyma-core": "^1.0 || ^1.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "ControLlm\\ProxymaBridge\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "ControLlm\\ProxymaBridge\\Laravel\\ControLlmProxymaBridgeServiceProvider"
+            ]
+        },
+        "packman": {
+            "schema-version": 1,
+            "package-type": "integration",
+            "stability": "alpha",
+            "error-prefix": "controllm",
+            "owns": [
+                "Billing",
+                "Contracts",
+                "Laravel",
+                "Plugins",
+                "Policy",
+                "Proof",
+                "Transport"
+            ]
+        }
+    }
+}

@@ -1,0 +1,60 @@
+{
+    "name": "axiomasoft/controllm-core",
+    "description": "ControLlm core — governed LLM catalog, deterministic target routing, immutable request/budget ledger, and schema runtime for Laravel.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.4 <8.7",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-pdo": "*",
+        "ext-pdo_pgsql": "*",
+        "axiomasoft/packman": "^0.1.2",
+        "axiomasoft/packman-panels": "^0.1.2",
+        "axiomasoft/packman-plugins": "^0.1.2",
+        "axiomasoft/packman-schema": "^0.1.2",
+        "illuminate/console": "^13.0",
+        "illuminate/contracts": "^13.0",
+        "illuminate/database": "^13.0",
+        "illuminate/http": "^13.0",
+        "illuminate/support": "^13.0",
+        "psr/log": "^3.0",
+        "ramsey/uuid": "^4.7",
+        "symfony/http-foundation": "^7.4 || ^8.0"
+    },
+    "suggest": {
+        "axiomasoft/proxyma-core": "Optional governed egress transport via axiomasoft/controllm-proxyma-bridge."
+    },
+    "autoload": {
+        "psr-4": {
+            "ControLlm\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "ControLlm\\Laravel\\ControLlmServiceProvider"
+            ]
+        },
+        "packman": {
+            "schema-version": 1,
+            "package-type": "core",
+            "stability": "alpha",
+            "error-prefix": "controllm",
+            "owns": [
+                "Application",
+                "Attributes",
+                "Configuration",
+                "Contracts",
+                "Database",
+                "Diagnostics",
+                "Domain",
+                "Errors",
+                "Infrastructure",
+                "Laravel",
+                "Panels",
+                "Plugins"
+            ]
+        }
+    }
+}

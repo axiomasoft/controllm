@@ -1,0 +1,41 @@
+{
+    "name": "axiomasoft/controllm-filament",
+    "description": "ControLlm Filament 5 panel integration — admin catalog browser, routing policy inspector, and prompt composition page.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.4 <8.7",
+        "axiomasoft/controllm-core": "self.version",
+        "axiomasoft/packman": "^0.1.2",
+        "axiomasoft/packman-filament": "^0.1.2",
+        "axiomasoft/packman-panels": "^0.1.2",
+        "filament/filament": "^5.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "ControLlm\\Filament\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "ControLlm\\Filament\\Laravel\\ControLlmFilamentServiceProvider"
+            ]
+        },
+        "packman": {
+            "schema-version": 1,
+            "package-type": "integration",
+            "stability": "alpha",
+            "error-prefix": "controllm",
+            "owns": [
+                "Contracts",
+                "Internal",
+                "Laravel",
+                "Pages",
+                "Resources",
+                "Support",
+                "Widgets"
+            ]
+        }
+    }
+}
