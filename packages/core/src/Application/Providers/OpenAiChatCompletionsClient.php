@@ -6,6 +6,7 @@ namespace ControLlm\Application\Providers;
 
 use ControLlm\Application\Execution\ProviderOperationPlan;
 use ControLlm\Application\Execution\ProviderWireRequest;
+use ControLlm\Application\Schema\OpenAiStrictSchemaCompiler;
 use ControLlm\Configuration\WireOptions;
 use ControLlm\Contracts\Providers\ProviderWireCodec;
 use ControLlm\Domain\Dto\Requests\GenerationResponse;
@@ -26,8 +27,6 @@ use stdClass;
 #[Api(since: '1.0')]
 final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
 {
-    private const array VALID_EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh'];
-
     public function __construct(
         private string $origin = 'https://api.openai.com',
         private WireOptions $wireOptions = new WireOptions,
@@ -62,6 +61,10 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
             : 'response_schema';
         $strictSchema = (bool) ($context->options['strict_schema'] ?? true);
 
+        $definition = $input->schema->definition;
+        if ($strictSchema && $definition !== []) {
+            $definition = (new OpenAiStrictSchemaCompiler)->strictify($definition);
+        }
         $payload = [
             'model' => $context->model,
             'messages' => $messages,
@@ -70,7 +73,7 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
                 'json_schema' => [
                     'name' => $schemaName,
                     'strict' => $strictSchema,
-                    'schema' => $input->schema->definition === [] ? new stdClass : $input->schema->definition,
+                    'schema' => $definition === [] ? new stdClass : $definition,
                 ],
             ],
         ];
@@ -79,17 +82,20 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
         if (is_int($maxTokens) && $maxTokens > 0) {
             $payload['max_completion_tokens'] = $maxTokens;
         }
-        if (isset($context->options['temperature']) && is_int($context->options['temperature'])) {
-            $payload['temperature'] = $context->options['temperature'];
-        }
-        if (isset($context->options['top_p']) && is_int($context->options['top_p'])) {
-            $payload['top_p'] = $context->options['top_p'];
-        }
-
-        $effort = $context->thinking['effort'] ?? null;
-        if (is_string($effort) && $effort !== '' && $effort !== 'none'
-            && in_array($effort, self::VALID_EFFORT_LEVELS, true)) {
+        $effort = $context->thinking['effort'] ?? $context->thinking['level'] ?? null;
+        if ($effort !== null) {
+            if (! is_string($effort) || ! OpenAiResponsesClient::isAllowedEffort($context->model, $effort)) {
+                throw new InvalidArgumentException('Unsupported OpenAI Chat Completions reasoning effort.');
+            }
             $payload['reasoning_effort'] = $effort;
+        }
+        if ($effort === null || $effort === 'none') {
+            foreach (['temperature', 'top_p'] as $key) {
+                $value = $context->options[$key] ?? null;
+                if (is_int($value) || (is_string($value) && is_numeric($value))) {
+                    $payload[$key] = is_int($value) ? $value : (float) $value;
+                }
+            }
         }
 
         return new ProviderWireRequest(
@@ -134,12 +140,20 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
             return new GenerationResponse('', 'REFUSAL');
         }
 
+        if (isset($message['function_call']) || isset($message['tool_calls'])) {
+            return new GenerationResponse('', 'UNSUPPORTED', true);
+        }
+
         $finishReason = match ($choice['finish_reason'] ?? null) {
-            'stop', 'tool_calls' => 'STOP',
+            'stop' => 'STOP',
             'length' => 'MAX_TOKENS',
             'content_filter' => 'SAFETY',
             default => 'UNSUPPORTED',
         };
+
+        if ($finishReason !== 'STOP') {
+            return new GenerationResponse('', $finishReason, $finishReason === 'UNSUPPORTED');
+        }
 
         $rawContent = $message['content'] ?? '';
         $text = is_string($rawContent) ? $rawContent : '';
@@ -153,7 +167,9 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
             $text = implode('', $parts);
         }
 
-        return new GenerationResponse($text, $finishReason, $finishReason === 'UNSUPPORTED');
+        return $text === ''
+            ? new GenerationResponse('', 'UNSUPPORTED', true)
+            : new GenerationResponse($text, 'STOP');
     }
 
     #[Override]

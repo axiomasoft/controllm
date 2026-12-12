@@ -50,7 +50,7 @@ final class LlmAccountResource extends Resource
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return 'Accounts & Quotas';
+        return __('controllm::controllm.navigation.accounts');
     }
 
     #[Override]

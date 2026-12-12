@@ -54,20 +54,17 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
                 if ($status >= 200 && $status < 300) {
                     $this->logDiagnostic('openai_malformed_json_2xx', $purpose, $status, $headers);
 
-                    return new ReceiptAssessment(ReceiptOutcome::Unknown, null, 'openai/1:malformed_json_body');
+                    return new ReceiptAssessment(
+                        outcome: ReceiptOutcome::Unknown,
+                        cost: null,
+                        policyEvidence: 'openai/1:malformed_json_body',
+                        usage: new ProviderUsage(0, 0, 0, 0, 0, true),
+                    );
                 }
             }
         }
 
         if ($status >= 200 && $status < 300) {
-            if ($purpose === OperationPurpose::Delete) {
-                $deleted = is_array($decoded) && (($decoded['deleted'] ?? true) === true);
-
-                return $deleted
-                    ? new ReceiptAssessment(ReceiptOutcome::Success, '0', 'openai/1:file_deleted')
-                    : new ReceiptAssessment(ReceiptOutcome::Unknown, null, 'openai/1:file_delete_unconfirmed');
-            }
-
             if ($decoded === null) {
                 return new ReceiptAssessment(ReceiptOutcome::Unknown, null, 'openai/1:empty_success_body');
             }
@@ -80,29 +77,91 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
                 return new ReceiptAssessment(ReceiptOutcome::BilledError, null, 'openai/1:'.$code);
             }
 
+            if ($purpose === OperationPurpose::FileUpload || $purpose === OperationPurpose::Delete) {
+                $delete = $purpose === OperationPurpose::Delete;
+                $fileId = $decoded['id'] ?? null;
+                if (! is_string($fileId) || preg_match('/^file-[a-zA-Z0-9_-]+$/D', $fileId) !== 1
+                    || ($decoded['object'] ?? 'file') !== 'file'
+                    || ($decoded['deleted'] ?? false) !== $delete) {
+                    return new ReceiptAssessment(ReceiptOutcome::Unknown, null, $delete
+                        ? 'openai/1:file_delete_unconfirmed'
+                        : 'openai/2:invalid_file_upload');
+                }
+
+                return new ReceiptAssessment(
+                    outcome: ReceiptOutcome::Success,
+                    cost: '0',
+                    policyEvidence: $delete ? 'openai/2:file_deleted' : 'openai/2:file_uploaded',
+                    usage: new ProviderUsage(0, 0, 0, 0, 0, false),
+                );
+            }
+
+            if ($purpose === OperationPurpose::InputTokenCount) {
+                $count = $decoded['input_tokens'] ?? null;
+                if (($decoded['object'] ?? 'response.input_tokens') !== 'response.input_tokens'
+                    || ! is_int($count) || $count < 0 || $count > 1_000_000_000) {
+                    return new ReceiptAssessment(ReceiptOutcome::Unknown, null, 'openai/2:invalid_input_token_count');
+                }
+
+                return new ReceiptAssessment(
+                    outcome: ReceiptOutcome::Success,
+                    cost: '0',
+                    policyEvidence: 'openai/2:input_token_count',
+                    usage: new ProviderUsage(0, 0, 0, 0, 0, false),
+                );
+            }
+
             $model = is_string($decoded['model'] ?? null) && preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._\/:+-]{0,127}$/D', $decoded['model']) === 1
                 ? $decoded['model']
                 : null;
 
             /** @var array<string, mixed> $decodedMap */
             $decodedMap = $decoded;
+            $usage = $this->extractUsage($decodedMap);
+            if (isset($decoded['usage']) && $usage === null) {
+                return new ReceiptAssessment(ReceiptOutcome::Unknown, null, 'openai/2:invalid_usage');
+            }
 
             return new ReceiptAssessment(
                 outcome: ReceiptOutcome::Success,
                 cost: null,
                 policyEvidence: 'openai/1:http_2xx',
-                usage: $this->extractUsage($decodedMap),
+                usage: $usage,
                 resolvedModelVersion: $model,
+                finishReason: $this->finishReason($decodedMap),
             );
         }
 
-        if ($status === 408 || $status === 409 || $status === 429 || $status >= 500) {
+        if (in_array($status, [400, 401, 403, 404, 422], true)) {
+            return new ReceiptAssessment(
+                outcome: ReceiptOutcome::BilledError,
+                cost: '0',
+                policyEvidence: 'openai/1:http_'.$status.'_client_rejected',
+                usage: new ProviderUsage(0, 0, 0, 0, 0, false),
+            );
+        }
+
+        if (in_array($status, [402, 429, 503], true)) {
+            $classification = $this->classifyHttpError($status, $body, $headers);
+            $retry = in_array($classification->kind, [ProviderErrorKind::TransientRateLimit, ProviderErrorKind::ServiceUnavailable], true);
+
+            return new ReceiptAssessment(
+                outcome: $retry ? ReceiptOutcome::NonbillableRetry : ReceiptOutcome::BilledError,
+                cost: '0',
+                policyEvidence: 'openai/2:http_'.$status.'_'.$classification->kind->value,
+                usage: new ProviderUsage(0, 0, 0, 0, 0, false),
+                retryAfterSeconds: $classification->retryAfterSeconds,
+            );
+        }
+
+        if ($status === 408 || $status === 409 || $status >= 500) {
             $this->logDiagnostic('openai_transient_or_ambiguous_status', $purpose, $status, $headers);
 
             return new ReceiptAssessment(
-                outcome: $status === 429 ? ReceiptOutcome::NonbillableRetry : ReceiptOutcome::Unknown,
-                cost: $status === 429 ? '0' : null,
+                outcome: ReceiptOutcome::Unknown,
+                cost: null,
                 policyEvidence: 'openai/1:http_'.$status,
+                usage: new ProviderUsage(0, 0, 0, 0, 0, true),
             );
         }
 
@@ -137,9 +196,9 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
             : (time() + 86400 * 30);
         $expiresAt = gmdate('Y-m-d\TH:i:s\Z', $expiresAtUnix);
         $rawStatus = is_string($decoded['status'] ?? null) ? strtolower($decoded['status']) : 'processed';
-        $state = match ($rawStatus) {
+        $state = match (($decoded['deleted'] ?? false) === true ? 'deleted' : $rawStatus) {
             'uploaded', 'pending', 'processing' => 'PROCESSING',
-            'error', 'failed' => 'FAILED',
+            'error', 'failed', 'deleted' => 'FAILED',
             default => 'ACTIVE',
         };
         $bytes = is_int($decoded['bytes'] ?? null) && $decoded['bytes'] > 0 ? $decoded['bytes'] : null;
@@ -173,35 +232,86 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
         }
 
         $input = $usage['input_tokens'] ?? $usage['prompt_tokens'] ?? null;
-        $output = $usage['output_tokens'] ?? $usage['completion_tokens'] ?? 0;
-        if (! is_int($input) || ! is_int($output) || $input < 0 || $output < 0) {
+        $output = $usage['output_tokens'] ?? $usage['completion_tokens'] ?? null;
+        $inputDetails = $usage['input_tokens_details'] ?? $usage['prompt_tokens_details'] ?? [];
+        $outputDetails = $usage['output_tokens_details'] ?? $usage['completion_tokens_details'] ?? [];
+        if (! is_array($inputDetails) || ! is_array($outputDetails)) {
             return null;
         }
 
-        $cached = 0;
-        if (is_array($usage['input_tokens_details'] ?? null) && is_int($usage['input_tokens_details']['cached_tokens'] ?? null)) {
-            $cached = $usage['input_tokens_details']['cached_tokens'];
-        } elseif (is_array($usage['prompt_tokens_details'] ?? null) && is_int($usage['prompt_tokens_details']['cached_tokens'] ?? null)) {
-            $cached = $usage['prompt_tokens_details']['cached_tokens'];
+        $cached = $inputDetails['cached_tokens'] ?? 0;
+        $thoughts = $outputDetails['reasoning_tokens'] ?? 0;
+        $writes = $inputDetails['cache_write_tokens'] ?? null;
+        $writeDetails = is_int($writes)
+            ? ($inputDetails['cache_write_tokens_details'] ?? [])
+            : ($writes ?? $inputDetails['cache_write_tokens_details'] ?? []);
+        if (! is_array($writeDetails)) {
+            return null;
         }
 
-        $thoughts = 0;
-        if (is_array($usage['output_tokens_details'] ?? null) && is_int($usage['output_tokens_details']['reasoning_tokens'] ?? null)) {
-            $thoughts = $usage['output_tokens_details']['reasoning_tokens'];
-        } elseif (is_array($usage['completion_tokens_details'] ?? null) && is_int($usage['completion_tokens_details']['reasoning_tokens'] ?? null)) {
-            $thoughts = $usage['completion_tokens_details']['reasoning_tokens'];
+        $short = $writeDetails['ttl_30m_tokens'] ?? 0;
+        $long = $writeDetails['ttl_12h_tokens'] ?? 0;
+        if (! is_int($input) || ! is_int($output) || ! is_int($cached)
+            || ! is_int($thoughts) || ! is_int($short) || ! is_int($long)
+            || min($input, $output, $cached, $thoughts, $short, $long) < 0
+            || max($input, $output, $cached, $thoughts, $short, $long) > 1_000_000_000
+            || (is_int($writes) && $writes !== $short + $long)
+            || $cached + $short + $long > $input || $thoughts > $output) {
+            return null;
         }
-
-        $safeCached = max(0, min($cached, $input));
 
         return new ProviderUsage(
-            uncachedInput: max(0, $input - $safeCached),
-            cachedInput: $safeCached,
-            output: $output,
-            thinking: max(0, $thoughts),
+            uncachedInput: $input - $cached - $short - $long,
+            cachedInput: $cached,
+            output: $output - $thoughts,
+            thinking: $thoughts,
             cacheStorageTokenHours: 0,
             unknown: false,
+            cacheWrite30m: $short,
+            cacheWrite12h: $long,
         );
+    }
+
+    /** @param array<string, mixed> $decoded */
+    private function finishReason(array $decoded): ?string
+    {
+        if (($decoded['object'] ?? null) === 'response' || is_array($decoded['output'] ?? null)) {
+            if (($decoded['status'] ?? null) === 'incomplete') {
+                $details = $decoded['incomplete_details'] ?? null;
+
+                return match (is_array($details) ? ($details['reason'] ?? null) : null) {
+                    'max_output_tokens' => 'MAX_TOKENS',
+                    'content_filter' => 'SAFETY',
+                    default => null,
+                };
+            }
+
+            if (($decoded['status'] ?? null) !== 'completed') {
+                return null;
+            }
+
+            $output = $decoded['output'] ?? null;
+            if (is_array($output)) {
+                foreach ($output as $item) {
+                    $content = is_array($item) ? ($item['content'] ?? null) : null;
+                    if (is_array($content) && in_array('refusal', array_column($content, 'type'), true)) {
+                        return 'REFUSAL';
+                    }
+                }
+            }
+
+            return 'STOP';
+        }
+
+        $choices = $decoded['choices'] ?? null;
+        $first = is_array($choices) ? ($choices[0] ?? null) : null;
+
+        return match (is_array($first) ? ($first['finish_reason'] ?? null) : null) {
+            'stop' => 'STOP',
+            'length' => 'MAX_TOKENS',
+            'content_filter' => 'SAFETY',
+            default => null,
+        };
     }
 
     /** @param array<string, string|list<string>> $headers */

@@ -827,3 +827,20 @@ it('enforces async operation webhook_event_ids deduplication and AsyncOperationW
         ->and($second['outcome'])->toBe('duplicate')
         ->and($wokenCalls)->toBe([$auth->physicalCallId]);
 })->group('pg');
+
+it('separates a document rejection from a catalog without selectable accounts', function (): void {
+    [, , $first, $second] = seedRoutingGraph($this);
+    $resolver = $this->resolver();
+    $request = new TargetSelectionRequest(docType: 'default', purpose: 'extraction', tier: 'medium', excludedAccountIds: [$first->id, $second->id]);
+    $local = $resolver->resolve($request);
+    expect($local)->toBeInstanceOf(AllTargetsExhausted::class)
+        ->and($local->diagnostics['no_selectable_accounts'])->toBeFalse();
+
+    $first->locally_enabled = false;
+    $first->save();
+    $second->locally_enabled = false;
+    $second->save();
+    $global = $resolver->resolve($request);
+    expect($global)->toBeInstanceOf(AllTargetsExhausted::class)
+        ->and($global->diagnostics['no_selectable_accounts'])->toBeTrue();
+})->group('pg');

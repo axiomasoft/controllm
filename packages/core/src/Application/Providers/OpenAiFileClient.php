@@ -9,6 +9,7 @@ use ControLlm\Application\Execution\ProviderWireRequest;
 use ControLlm\Configuration\WireOptions;
 use ControLlm\Domain\Dto\Cache\FileAssetKey;
 use ControLlm\Domain\Dto\Cache\ProviderCapabilities;
+use ControLlm\Domain\Dto\Cache\ProviderFileAsset;
 use ControLlm\Domain\Enums\AuthHeaderScheme;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Errors\OperationDenied;
@@ -82,22 +83,77 @@ final readonly class OpenAiFileClient
         );
     }
 
+    public function lookupFile(
+        ProviderOperationPlan $plan,
+        FileAssetKey $key,
+        string $fileId,
+        ProviderCapabilities $capabilities,
+    ): ProviderWireRequest {
+        $this->assertAssetOperation($plan, $key, $capabilities, OperationPurpose::Lookup);
+        if ($plan->identity->inputHash !== $key->hash || preg_match('/^file-[a-zA-Z0-9_-]+$/D', $fileId) !== 1) {
+            throw new OperationDenied('asset_lookup_identity_drift');
+        }
+
+        return $this->fileRequest($plan, 'GET', $fileId, $key, $capabilities);
+    }
+
+    public function deleteFile(
+        ProviderOperationPlan $plan,
+        FileAssetKey $key,
+        ProviderFileAsset $asset,
+        ProviderCapabilities $capabilities,
+    ): ProviderWireRequest {
+        $this->assertAssetOperation($plan, $key, $capabilities, OperationPurpose::Delete);
+        $asset->key->assertContext($plan->context);
+        if ($plan->identity->inputHash !== $key->hash || $asset->key->hash !== $key->hash
+            || preg_match('~^openai://files/(file-[a-zA-Z0-9_-]+)$~D', $asset->uri, $matches) !== 1) {
+            throw new OperationDenied('asset_delete_identity_drift');
+        }
+
+        return $this->fileRequest($plan, 'DELETE', $matches[1], $key, $capabilities);
+    }
+
+    private function assertAssetOperation(
+        ProviderOperationPlan $plan,
+        FileAssetKey $key,
+        ProviderCapabilities $capabilities,
+        OperationPurpose $purpose,
+    ): void {
+        if ($plan->identity->purpose !== $purpose || ! $capabilities->files) {
+            throw new OperationDenied('asset_operation_configuration_hold');
+        }
+        $capabilities->assertContext($plan->context, 'responses');
+        $key->assertContext($plan->context);
+    }
+
     public function delete(ProviderOperationPlan $plan, string $fileId): ProviderWireRequest
     {
         if ($plan->identity->purpose !== OperationPurpose::Delete || $fileId === '' || preg_match('/^[a-zA-Z0-9_-]+$/D', $fileId) !== 1) {
             throw new OperationDenied('invalid_openai_file_delete');
         }
 
+        return $this->fileRequest($plan, 'DELETE', $fileId);
+    }
+
+    private function fileRequest(
+        ProviderOperationPlan $plan,
+        string $method,
+        string $fileId,
+        ?FileAssetKey $key = null,
+        ?ProviderCapabilities $capabilities = null,
+    ): ProviderWireRequest {
         $resolvedOrigin = rtrim($this->origin, '/');
 
         return new ProviderWireRequest(
             operation: $plan,
-            method: 'DELETE',
+            method: $method,
             endpoint: $resolvedOrigin.'/v1/files/'.$fileId,
             allowedOrigin: $resolvedOrigin,
             body: '',
             contentType: 'application/json',
             headers: [],
+            assetKey: $key,
+            capabilities: $capabilities,
             authScheme: AuthHeaderScheme::Bearer,
             wireOptions: $this->wireOptions,
         );

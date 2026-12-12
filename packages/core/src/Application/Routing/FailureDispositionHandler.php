@@ -224,16 +224,20 @@ final readonly class FailureDispositionHandler
         $nextRetryAt = $this->estimateNextRetryAt($allTargets, $clock);
         $pendingDocuments = 0;
         $pausedScopes = [];
-        if ($this->incidents !== null) {
-            try {
-                if (! $this->hasSelectableActiveAccounts($clock)) {
-                    $pausedScopes = $this->incidents->pauseAnalysisScopes(
-                        'No active LLM accounts available; automatic pause.',
-                    );
-                }
-            } catch (Throwable) {
+        // A single document can exceed a limit even while other routes are usable.
+        // Never infer a catalog-wide outage from the rejected candidates alone.
+        $noSelectableAccounts = null;
+        try {
+            $noSelectableAccounts = ! $this->hasSelectableActiveAccounts($clock);
+            if ($noSelectableAccounts && $this->incidents !== null) {
+                $pausedScopes = $this->incidents->pauseAnalysisScopes(
+                    'No active LLM accounts available; automatic pause.',
+                );
             }
+        } catch (Throwable) {
+        }
 
+        if ($this->incidents !== null) {
             try {
                 $pendingDocuments = $this->incidents->countPendingDocuments();
                 $evidence = [
@@ -259,6 +263,7 @@ final readonly class FailureDispositionHandler
         return new AllTargetsExhausted(
             nextRetryAt: $nextRetryAt,
             diagnostics: [
+                'no_selectable_accounts' => $noSelectableAccounts,
                 'policy_count' => $policies->count(),
                 'target_count' => $allTargets->count(),
                 'rejections' => $rejections,

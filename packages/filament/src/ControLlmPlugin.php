@@ -39,6 +39,10 @@ final class ControLlmPlugin implements Plugin
 
     private string|UnitEnum|null $navigationGroup = null;
 
+    private string|UnitEnum|null $promptNavigationGroup = null;
+
+    private string|UnitEnum|null $routingNavigationGroup = null;
+
     private ?SubjectLinkResolver $subjectLinkResolver = null;
 
     private ?PromptScopePresentation $promptScopePresentation = null;
@@ -115,6 +119,30 @@ final class ControLlmPlugin implements Plugin
         $label = __('controllm::controllm.navigation.group');
 
         return is_string($label) ? $label : null;
+    }
+
+    public function routingNavigationGroup(string|UnitEnum|null $group): static
+    {
+        $this->routingNavigationGroup = $group;
+
+        return $this;
+    }
+
+    public function getRoutingNavigationGroup(): string|UnitEnum|null
+    {
+        return $this->routingNavigationGroup ?? $this->getNavigationGroup();
+    }
+
+    public function promptNavigationGroup(string|UnitEnum|null $group): static
+    {
+        $this->promptNavigationGroup = $group;
+
+        return $this;
+    }
+
+    public function getPromptNavigationGroup(): string|UnitEnum|null
+    {
+        return $this->promptNavigationGroup ?? $this->getNavigationGroup();
     }
 
     public function subjectLinkResolver(SubjectLinkResolver $resolver): static

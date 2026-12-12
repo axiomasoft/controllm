@@ -782,7 +782,16 @@ final readonly class ReceiptStore
         }
 
         try {
-            $written = $disk->put($key, $payload, [
+            $options = is_array($config['options'] ?? null) ? $config['options'] : [];
+            // Flysystem filters out IfNoneMatch. An unconditional upload could replace a receipt.
+            $putObject = [$disk->getClient(), 'putObject'];
+            if (! is_callable($putObject)) {
+                throw new ReceiptUnavailable('S3 client does not support conditional uploads.');
+            }
+            $putObject([
+                'Bucket' => $bucket,
+                'Key' => $disk->path($key),
+                'Body' => $payload,
                 'IfNoneMatch' => '*',
                 'ContentType' => 'application/json',
                 'ContentEncoding' => $contentEncoding,
@@ -790,10 +799,7 @@ final readonly class ReceiptStore
                     'content_encoding' => $contentEncoding,
                     'receipt_schema_version' => '2',
                 ],
-            ]);
-            if ($written === false && ! $disk->exists($key)) {
-                throw new ReceiptUnavailable('Receipt S3 upload failed.');
-            }
+            ] + $options);
         } catch (Throwable $exception) {
             if ($this->isS3PreconditionFailed($exception)) {
                 return;

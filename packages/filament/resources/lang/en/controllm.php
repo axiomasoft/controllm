@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 return [
     'navigation' => [
+        'providers' => 'AI Providers',
+        'models' => 'LLM Models',
+        'accounts' => 'Accounts & Quotas',
+        'policies' => 'Routing Policies',
+        'instructions' => 'Prompts',
         'group' => 'LLM Control',
         'connections' => 'AI Connections',
         'routing' => 'AI Routing',

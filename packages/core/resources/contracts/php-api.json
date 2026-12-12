@@ -5363,6 +5363,100 @@
                     "return": "ControLlm\\Application\\Execution\\ProviderWireRequest",
                     "doc": []
                 },
+                "deleteFile": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "plan",
+                            "type": "ControLlm\\Application\\Execution\\ProviderOperationPlan",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "key",
+                            "type": "ControLlm\\Domain\\Dto\\Cache\\FileAssetKey",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "asset",
+                            "type": "ControLlm\\Domain\\Dto\\Cache\\ProviderFileAsset",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "capabilities",
+                            "type": "ControLlm\\Domain\\Dto\\Cache\\ProviderCapabilities",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "ControLlm\\Application\\Execution\\ProviderWireRequest",
+                    "doc": []
+                },
+                "lookupFile": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "plan",
+                            "type": "ControLlm\\Application\\Execution\\ProviderOperationPlan",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "key",
+                            "type": "ControLlm\\Domain\\Dto\\Cache\\FileAssetKey",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "fileId",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "capabilities",
+                            "type": "ControLlm\\Domain\\Dto\\Cache\\ProviderCapabilities",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "ControLlm\\Application\\Execution\\ProviderWireRequest",
+                    "doc": []
+                },
                 "upload": {
                     "visibility": "public",
                     "static": false,
@@ -5720,6 +5814,35 @@
                     "return": "ControLlm\\Application\\Execution\\ProviderWireRequest",
                     "doc": []
                 },
+                "compileInputTokenCount": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "plan",
+                            "type": "ControLlm\\Application\\Execution\\ProviderOperationPlan",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "origin",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "''",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "ControLlm\\Application\\Execution\\ProviderWireRequest",
+                    "doc": []
+                },
                 "decode": {
                     "visibility": "public",
                     "static": false,
@@ -5807,6 +5930,44 @@
                         }
                     ],
                     "return": "bool",
+                    "doc": []
+                },
+                "resolvePlannedCacheTtl": {
+                    "visibility": "public",
+                    "static": true,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "expectedPrefixReuses",
+                            "type": "int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "1",
+                            "flags": 0
+                        },
+                        {
+                            "name": "requestedCacheTtl",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        },
+                        {
+                            "name": "snapshotPlannedCacheTtl",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "string",
                     "doc": []
                 },
                 "supportsEffortNone": {

@@ -46,7 +46,7 @@ final class LlmModelResource extends Resource
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return 'LLM Models';
+        return __('controllm::controllm.navigation.models');
     }
 
     #[Override]

@@ -391,6 +391,16 @@
                     "return": "string|UnitEnum|null",
                     "doc": []
                 },
+                "getPromptNavigationGroup": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "string|UnitEnum|null",
+                    "doc": []
+                },
                 "getPromptScopePresentation": {
                     "visibility": "public",
                     "static": false,
@@ -399,6 +409,16 @@
                     "by_reference": false,
                     "parameters": [],
                     "return": "ControLlm\\Filament\\Contracts\\PromptScopePresentation",
+                    "doc": []
+                },
+                "getRoutingNavigationGroup": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "string|UnitEnum|null",
                     "doc": []
                 },
                 "getSubjectLinkResolver": {
@@ -422,6 +442,26 @@
                     "doc": []
                 },
                 "navigationGroup": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "group",
+                            "type": "string|UnitEnum|null",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
+                    "doc": []
+                },
+                "promptNavigationGroup": {
                     "visibility": "public",
                     "static": false,
                     "final": false,
@@ -479,6 +519,26 @@
                         }
                     ],
                     "return": "void",
+                    "doc": []
+                },
+                "routingNavigationGroup": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "group",
+                            "type": "string|UnitEnum|null",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "static",
                     "doc": []
                 },
                 "subjectLinkResolver": {

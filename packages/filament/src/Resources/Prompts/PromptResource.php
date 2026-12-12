@@ -40,13 +40,13 @@ final class PromptResource extends Resource
     #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
     {
-        return ControLlmPlugin::get()->getNavigationGroup();
+        return ControLlmPlugin::get()->getPromptNavigationGroup();
     }
 
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return 'Prompts';
+        return __('controllm::controllm.navigation.instructions');
     }
 
     #[Override]

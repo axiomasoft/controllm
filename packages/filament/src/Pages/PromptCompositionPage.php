@@ -44,7 +44,7 @@ final class PromptCompositionPage extends Page
     #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
     {
-        return ControLlmPlugin::get()->getNavigationGroup();
+        return ControLlmPlugin::get()->getPromptNavigationGroup();
     }
 
     #[Override]

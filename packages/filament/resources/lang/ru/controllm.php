@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 return [
     'navigation' => [
+        'providers' => 'Провайдеры',
+        'models' => 'Модели',
+        'accounts' => 'Аккаунты и квоты',
+        'policies' => 'Правила выбора модели',
+        'instructions' => 'Инструкции',
         'group' => 'Управление LLM',
         'connections' => 'Подключения ИИ',
         'routing' => 'Маршрутизация ИИ',

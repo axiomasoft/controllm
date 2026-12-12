@@ -39,13 +39,13 @@ final class LlmRoutingPolicyResource extends Resource
     #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
     {
-        return ControLlmPlugin::get()->getNavigationGroup();
+        return ControLlmPlugin::get()->getRoutingNavigationGroup();
     }
 
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return 'Routing Policies';
+        return __('controllm::controllm.navigation.policies');
     }
 
     #[Override]

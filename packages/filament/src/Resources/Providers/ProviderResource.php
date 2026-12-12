@@ -43,7 +43,7 @@ final class ProviderResource extends Resource
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return 'AI Providers';
+        return __('controllm::controllm.navigation.providers');
     }
 
     #[Override]
