@@ -8,7 +8,9 @@ use Carbon\CarbonImmutable;
 use ControLlm\Application\Billing\AccountSpendWindowReader;
 use ControLlm\Application\Billing\BudgetGuardPolicy;
 use ControLlm\Application\Execution\ProviderCodecs;
+use ControLlm\Application\Execution\ProviderFailureFacts;
 use ControLlm\Application\Execution\ProviderOperationPlan;
+use ControLlm\Application\Execution\ProviderTransportOutcome;
 use ControLlm\Application\Execution\ProviderWireRequest;
 use ControLlm\Application\Execution\ReceiptStore;
 use ControLlm\Application\Providers\GeminiAssetReceiptPolicy;
@@ -386,7 +388,7 @@ final readonly class RequestRepository
         ) === 1;
     }
 
-    public function interruptLocked(ProviderCall $expected, bool $provedNotSent = false): void
+    public function interruptLocked(ProviderCall $expected, bool $provedNotSent = false, ?ProviderTransportOutcome $transport = null): void
     {
         $db = $this->db();
         $requestsTable = SchemaTables::table('provider_requests', $db);
@@ -415,6 +417,11 @@ final readonly class RequestRepository
             return;
         }
 
+        if ($transport !== null && $transport->physicalCallId === $call->authorization->physicalCallId && $transport->failure !== null) {
+            $facts = ProviderFailureFacts::facts($transport);
+            $db->update("UPDATE {$callsTable} SET failure_code=?, timeout_phase=? WHERE physical_call_id=?",
+                [$transport->failure->value, $facts['timeout_phase'] ?? null, $transport->physicalCallId]);
+        }
         if (! $call->claimed || $provedNotSent) {
             $this->finance->settleLocked($call, '0');
             $receiptState = $call->claimed ? 'pre_send_not_sent' : 'not_sent';
@@ -471,7 +478,7 @@ final readonly class RequestRepository
         $db->update(
             "UPDATE {$callsTable} SET receipt_state='verified',receipt_key=receipt_upload_key,receipt_hash=decode(?,'hex'),receipt_schema_version=1,
              http_status=?,response_at=clock_timestamp(),outcome=?,charge_evidence=?,cost_actual=?,usage_status=?,usage=?::jsonb,usage_schema_version=?,
-             resolved_model_version=?,finish_reason=? WHERE physical_call_id=?",
+             resolved_model_version=?,finish_reason=?, failure_code=? WHERE physical_call_id=?",
             [
                 $receipt->hash,
                 $receipt->status,
@@ -483,6 +490,7 @@ final readonly class RequestRepository
                 $usageSchemaVersion,
                 $assessment->resolvedModelVersion,
                 $assessment->finishReason,
+                $receipt->status >= 400 ? ProviderFailureFacts::http($receipt->status, $receipt->body)['failure_code'] : null,
                 $call->authorization->physicalCallId,
             ],
         );
