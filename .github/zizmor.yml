@@ -1,0 +1,7 @@
+# zizmor runs in the quality job with the default (regular) persona; any finding fails it.
+rules:
+  # ControLlm is checked out under controllm/ next to its Packman and Proxyma path repositories,
+  # so the shared setup is the local action ./controllm/.github/actions/prepare. A local action path
+  # cannot name another repository; every remote action is still pinned by full commit SHA.
+  self-repository:
+    disable: true
