@@ -62,12 +62,7 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
 
         $parts = [];
         if ($input->files !== [] && $effectivePreviousId === null) {
-            if ($input->capabilities !== null) {
-                $input->capabilities->assertContext($context, 'interactions');
-                if (! $input->capabilities->files) {
-                    throw new OperationDenied('files_unsupported');
-                }
-            }
+            $this->assertFileCapabilities($plan);
             foreach ($input->files as $file) {
                 $this->assertOwnedActiveFile($file, $plan);
                 $parts[] = [
@@ -133,12 +128,7 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
             throw new InvalidArgumentException('Unsupported pinned Gemini Interactions operation/options.');
         }
 
-        if ($input->capabilities !== null) {
-            $input->capabilities->assertContext($context, 'interactions');
-            if (! $input->capabilities->files) {
-                throw new OperationDenied('files_unsupported');
-            }
-        }
+        $this->assertFileCapabilities($plan);
 
         if ($input->files === []) {
             throw new OperationDenied('file_asset_unavailable');
@@ -333,6 +323,10 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
             throw new InvalidArgumentException('Invalid pinned Gemini Interactions max_output_tokens.');
         }
 
+        // Interactions serves Gemini 4 models, whose sampling generateContent never sends either; the
+        // pinned values are still range-checked so a bad catalog entry cannot pass on one surface only.
+        GeminiSamplingOptions::assertValid($context->options);
+
         $rawLevel = $context->thinking['level'] ?? $context->thinking['effort'] ?? null;
         $generationConfig = [
             'max_output_tokens' => $max,
@@ -351,6 +345,16 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
         }
 
         return [$max, $generationConfig];
+    }
+
+    /** Files are paid inputs: never attach them without capabilities that allow files on this pinned context. */
+    private function assertFileCapabilities(ProviderOperationPlan $plan): void
+    {
+        $capabilities = $plan->generation->capabilities ?? throw new OperationDenied('capability_configuration_hold');
+        $capabilities->assertContext($plan->context, 'interactions');
+        if (! $capabilities->files) {
+            throw new OperationDenied('files_unsupported');
+        }
     }
 
     private function assertOwnedActiveFile(ProviderFileAsset $file, ProviderOperationPlan $plan): void

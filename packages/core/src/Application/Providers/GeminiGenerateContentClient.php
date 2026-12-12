@@ -133,21 +133,7 @@ final readonly class GeminiGenerateContentClient
         if (! is_int($max) || $max < 1) {
             throw new InvalidArgumentException('Invalid pinned generation bounds.');
         }
-        if ($temperature !== null && ((! is_string($temperature) && ! is_int($temperature))
-            || ! is_numeric((string) $temperature)
-            || bccomp((string) $temperature, '0', 6) < 0
-            || bccomp((string) $temperature, '2', 6) > 0)) {
-            throw new InvalidArgumentException('Invalid pinned generation bounds.');
-        }
-        if ($topP !== null && ((! is_string($topP) && ! is_int($topP))
-            || ! is_numeric((string) $topP)
-            || bccomp((string) $topP, '0', 6) < 0
-            || bccomp((string) $topP, '1', 6) > 0)) {
-            throw new InvalidArgumentException('Invalid pinned generation bounds.');
-        }
-        if ($topK !== null && (! is_int($topK) || $topK < 1)) {
-            throw new InvalidArgumentException('Invalid pinned generation bounds.');
-        }
+        GeminiSamplingOptions::assertValid($context->options);
         if ($mediaResolution !== null && (! is_string($mediaResolution) || ! in_array($mediaResolution, self::ALLOWED_MEDIA_RESOLUTIONS, true))) {
             throw new InvalidArgumentException('Invalid pinned Gemini media_resolution.');
         }
