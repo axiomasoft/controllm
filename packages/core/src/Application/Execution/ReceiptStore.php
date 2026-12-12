@@ -26,6 +26,7 @@ use InvalidArgumentException;
 use JsonException;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use Packman\Attributes\Api;
+use ReflectionMethod;
 use Throwable;
 
 /**
@@ -129,7 +130,9 @@ final readonly class ReceiptStore
         $jsonBytes = CanonicalJson::encode($envelope);
         unset($envelope, $encodedBody);
         $compressedBytes = $this->compress($jsonBytes, $contentEncoding);
-        $jsonBytes = '';
+        // Receipts are bounded by maxEnvelopeBytes, not small: release each large buffer as soon as
+        // it is consumed so put()/inspect() never hold several copies of one receipt at once.
+        unset($jsonBytes);
         $expectedHash = hash('sha256', $compressedBytes);
 
         $disk = $this->disk($call->receiptDisk);
@@ -152,7 +155,7 @@ final readonly class ReceiptStore
                 throw new ReceiptUnavailable('Receipt immutable publish failed.');
             }
         }
-        $compressedBytes = '';
+        unset($compressedBytes);
 
         $verified = $this->inspect($call) ?? throw new ReceiptUnavailable('Receipt missing after put.');
         if ($verified->hash !== $expectedHash) {
@@ -199,7 +202,7 @@ final readonly class ReceiptStore
         }
 
         $jsonBytes = $this->decompress($storedBytes);
-        $storedBytes = '';
+        unset($storedBytes);
         if (strlen($jsonBytes) > $this->maxEnvelopeBytes) {
             throw new ReceiptUnavailable('Receipt exceeds bounded codec.');
         }
@@ -248,7 +251,7 @@ final readonly class ReceiptStore
         TransactionGuard::forbidActive('Receipt object I/O', DB::connection($this->coreOptions->connection), 'Receipt object I/O is forbidden inside DB transactions.');
         $resolvedDisk = $diskName ?? self::resolveDisk($this->options);
         $disk = $this->disk($resolvedDisk);
-        if (! ($disk instanceof FilesystemAdapter && $disk->getAdapter() instanceof LocalFilesystemAdapter)) {
+        if (! $disk instanceof FilesystemAdapter || ! $disk->getAdapter() instanceof LocalFilesystemAdapter) {
             $probeId = bin2hex(random_bytes(16));
             $key = self::resolvePrefix($this->options).'/.probe-'.$probeId;
             $payload = CanonicalJson::encode(['probe' => $probeId, 'seq' => 1]);
@@ -816,10 +819,10 @@ final readonly class ReceiptStore
             $classes = [$current::class => $current::class] + class_parents($current);
             if (isset($classes['Aws\\S3\\Exception\\S3Exception'])) {
                 $status = method_exists($current, 'getStatusCode')
-                    ? (new \ReflectionMethod($current, 'getStatusCode'))->invoke($current)
+                    ? new ReflectionMethod($current, 'getStatusCode')->invoke($current)
                     : null;
                 $awsCode = method_exists($current, 'getAwsErrorCode')
-                    ? (new \ReflectionMethod($current, 'getAwsErrorCode'))->invoke($current)
+                    ? new ReflectionMethod($current, 'getAwsErrorCode')->invoke($current)
                     : null;
 
                 return $status === 412 || $awsCode === 'PreconditionFailed';

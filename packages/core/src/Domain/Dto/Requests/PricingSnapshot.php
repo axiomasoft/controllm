@@ -7,6 +7,7 @@ namespace ControLlm\Domain\Dto\Requests;
 use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /**
@@ -68,7 +69,7 @@ final readonly class PricingSnapshot
         if (preg_match('/^[A-Z]{3}$/D', $currency) !== 1 || $version === '' || $boundEvidence === ''
             || strtotime($validUntil) === false || ! in_array($schemaVersion, [1, 2], true)
             || ! in_array($resolvedPlannedTtl, ['none', '30m', '12h'], true)) {
-            throw new \InvalidArgumentException('pricing_configuration_hold');
+            throw new InvalidArgumentException('pricing_configuration_hold');
         }
         $this->plannedCacheTtl = $resolvedPlannedTtl;
 
@@ -91,14 +92,14 @@ final readonly class PricingSnapshot
         }
         foreach ($bounded as $value) {
             if ($value < 0 || $value > 1_000_000_000_000) {
-                throw new \InvalidArgumentException('Unbounded pricing.');
+                throw new InvalidArgumentException('Unbounded pricing.');
             }
         }
         if ($longContextThresholdTokens !== null && ($longContextThresholdTokens < 1 || $longContextThresholdTokens > 1_000_000_000_000)) {
-            throw new \InvalidArgumentException('Unbounded pricing.');
+            throw new InvalidArgumentException('Unbounded pricing.');
         }
         if ($serviceTier !== null && ($serviceTier === '' || strlen($serviceTier) > 32)) {
-            throw new \InvalidArgumentException('Invalid service tier.');
+            throw new InvalidArgumentException('Invalid service tier.');
         }
 
         $this->longContextInputMultiplier = self::validatedMultiplier($longContextInputMultiplier ?? '1.0', 'long_context_input_multiplier');
@@ -114,12 +115,12 @@ final readonly class PricingSnapshot
             || bccomp($this->tierMultiplier, '1.0', 6) !== 0
             || bccomp($this->regionalMultiplier, '1.0', 6) !== 0
             || $this->plannedCacheTtl !== 'none')) {
-            throw new \InvalidArgumentException('v2 pricing fields are not permitted when schema_version === 1.');
+            throw new InvalidArgumentException('v2 pricing fields are not permitted when schema_version === 1.');
         }
 
         $micros = CostMath::upperBoundMicros($this, $this->plannedCacheTtl);
         if (bccomp($micros, '1000000000000000', 0) > 0) {
-            throw new \InvalidArgumentException('Unbounded pricing.');
+            throw new InvalidArgumentException('Unbounded pricing.');
         }
         $this->upperBound = bcdiv($micros, '1000000', 8);
 
@@ -220,7 +221,7 @@ final readonly class PricingSnapshot
     {
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         if (! is_array($data)) {
-            throw new \InvalidArgumentException('Invalid pricing snapshot.');
+            throw new InvalidArgumentException('Invalid pricing snapshot.');
         }
 
         $schemaVersion = array_key_exists('schema_version', $data)
@@ -276,7 +277,7 @@ final readonly class PricingSnapshot
             || preg_match('/^(?:0|[1-9]\d{0,5})(?:\.\d{1,6})?$/D', $value) !== 1
             || bccomp($value, '0', 6) <= 0
             || bccomp($value, '100', 6) > 0) {
-            throw new \InvalidArgumentException('Invalid pricing multiplier field: '.$field);
+            throw new InvalidArgumentException('Invalid pricing multiplier field: '.$field);
         }
 
         return $value;
@@ -287,7 +288,7 @@ final readonly class PricingSnapshot
     {
         $value = $data[$key] ?? null;
         if (! is_string($value)) {
-            throw new \InvalidArgumentException('Invalid pricing snapshot field: '.$key);
+            throw new InvalidArgumentException('Invalid pricing snapshot field: '.$key);
         }
 
         return $value;
@@ -318,7 +319,7 @@ final readonly class PricingSnapshot
     {
         $value = $data[$key] ?? null;
         if (! is_int($value)) {
-            throw new \InvalidArgumentException('Invalid pricing snapshot field: '.$key);
+            throw new InvalidArgumentException('Invalid pricing snapshot field: '.$key);
         }
 
         return $value;
@@ -339,7 +340,7 @@ final readonly class PricingSnapshot
     {
         $value = $data[$key] ?? null;
         if (! is_bool($value)) {
-            throw new \InvalidArgumentException('Invalid pricing snapshot field: '.$key);
+            throw new InvalidArgumentException('Invalid pricing snapshot field: '.$key);
         }
 
         return $value;

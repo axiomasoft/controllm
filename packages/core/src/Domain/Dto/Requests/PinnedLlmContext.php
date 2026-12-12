@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Requests;
 
 use ControLlm\Application\Schema\CanonicalJson;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
+use stdClass;
 
 /** Contains identifiers, never credentials. No route/config lookup on resume. */
 #[Api(since: '1.0')]
@@ -31,17 +33,17 @@ final readonly class PinnedLlmContext
     ) {
         foreach ([$provider, $account, $apiVersion, $model, $routePolicyVersion] as $identity) {
             if ($identity === '' || strlen($identity) > 256) {
-                throw new \InvalidArgumentException('Missing pinned provider identity.');
+                throw new InvalidArgumentException('Missing pinned provider identity.');
             }
         }
         if ($catalogAccountId !== null && ($catalogAccountId === '' || strlen($catalogAccountId) > 256)) {
-            throw new \InvalidArgumentException('Invalid pinned catalog account identity.');
+            throw new InvalidArgumentException('Invalid pinned catalog account identity.');
         }
         if ($billingMode !== null && ($billingMode === '' || strlen($billingMode) > 64)) {
-            throw new \InvalidArgumentException('Invalid pinned billing mode.');
+            throw new InvalidArgumentException('Invalid pinned billing mode.');
         }
         if ($billingTier !== null && ($billingTier === '' || strlen($billingTier) > 64)) {
-            throw new \InvalidArgumentException('Invalid pinned billing tier.');
+            throw new InvalidArgumentException('Invalid pinned billing tier.');
         }
         self::options((object) $options);
         self::options((object) $thinking);
@@ -69,14 +71,14 @@ final readonly class PinnedLlmContext
     public static function restore(string $json): self
     {
         $value = json_decode($json, flags: JSON_THROW_ON_ERROR);
-        if (! $value instanceof \stdClass) {
-            throw new \InvalidArgumentException('Invalid pinned context.');
+        if (! $value instanceof stdClass) {
+            throw new InvalidArgumentException('Invalid pinned context.');
         }
         $fields = get_object_vars($value);
         $strings = [];
         foreach (['provider', 'account', 'api_version', 'model', 'route_policy_version'] as $key) {
             if (! is_string($fields[$key] ?? null)) {
-                throw new \InvalidArgumentException('Invalid pinned context field: '.$key);
+                throw new InvalidArgumentException('Invalid pinned context field: '.$key);
             }
             $strings[$key] = $fields[$key];
         }
@@ -96,7 +98,7 @@ final readonly class PinnedLlmContext
             $billingTier,
         );
         if ($context->json !== CanonicalJson::encode($value)) {
-            throw new \InvalidArgumentException('Unrecognized pinned context fields.');
+            throw new InvalidArgumentException('Unrecognized pinned context fields.');
         }
 
         return $context;
@@ -109,7 +111,7 @@ final readonly class PinnedLlmContext
             return null;
         }
         if (! is_string($fields[$key])) {
-            throw new \InvalidArgumentException('Invalid pinned context field: '.$key);
+            throw new InvalidArgumentException('Invalid pinned context field: '.$key);
         }
 
         return $fields[$key];
@@ -118,16 +120,16 @@ final readonly class PinnedLlmContext
     /** @return array<string, bool|int|string|null> */
     private static function options(mixed $value): array
     {
-        if (! $value instanceof \stdClass) {
-            throw new \InvalidArgumentException('Options must be a closed snapshot object.');
+        if (! $value instanceof stdClass) {
+            throw new InvalidArgumentException('Options must be a closed snapshot object.');
         }
         $options = [];
         foreach (get_object_vars($value) as $key => $option) {
             if (! is_string($key)) {
-                throw new \InvalidArgumentException('Option names must be strings.');
+                throw new InvalidArgumentException('Option names must be strings.');
             }
             if (! is_bool($option) && ! is_int($option) && ! is_string($option) && $option !== null) {
-                throw new \InvalidArgumentException('Options require exact scalar values.');
+                throw new InvalidArgumentException('Options require exact scalar values.');
             }
             $options[$key] = $option;
         }

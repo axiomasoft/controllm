@@ -48,24 +48,22 @@ final class ProviderForm
                             ->url()
                             ->maxLength(2048)
                             ->rules([
-                                static function (): Closure {
-                                    return static function (string $attribute, mixed $value, Closure $fail): void {
-                                        if (blank($value)) {
-                                            return;
-                                        }
+                                static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
+                                    if (blank($value)) {
+                                        return;
+                                    }
 
-                                        if (! is_string($value)) {
-                                            $fail('API Base URL must be a string.');
+                                    if (! is_string($value)) {
+                                        $fail('API Base URL must be a string.');
 
-                                            return;
-                                        }
+                                        return;
+                                    }
 
-                                        try {
-                                            app(ProviderEndpointPolicy::class)->assertAllowed($value);
-                                        } catch (InvalidArgumentException $exception) {
-                                            $fail($exception->getMessage());
-                                        }
-                                    };
+                                    try {
+                                        app(ProviderEndpointPolicy::class)->assertAllowed($value);
+                                    } catch (InvalidArgumentException $exception) {
+                                        $fail($exception->getMessage());
+                                    }
                                 },
                             ])
                             ->columnSpanFull(),

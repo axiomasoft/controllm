@@ -11,6 +11,7 @@ use ControLlm\Domain\Enums\DocumentTypeScope;
 use ControLlm\Filament\Contracts\PromptScopePresentation;
 use Override;
 use Packman\Attributes\Api;
+use Throwable;
 
 /**
  * Default PromptScopePresentation backed by ControLlm's PromptScopeRegistry.
@@ -64,7 +65,7 @@ final readonly class DefaultPromptScopePresentation implements PromptScopePresen
             try {
                 $step = $this->registry->promptStepFor($scope, $candidate);
                 $options[$step->value] = $this->promptStepLabel($step);
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 continue;
             }
         }

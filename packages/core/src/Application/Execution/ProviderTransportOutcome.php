@@ -91,7 +91,6 @@ final readonly class ProviderTransportOutcome
             status: null,
             body: null,
             failure: ProviderTransportFailure::Interrupted,
-            metrics: null,
             transportAttachment: $e,
         );
     }

@@ -59,7 +59,7 @@ final class RecordAccountTopUpUiAction
             ->action(static function (LlmAccount $record, array $data): void {
                 $user = Auth::user();
                 $identifier = $user instanceof Authenticatable ? $user->getAuthIdentifier() : null;
-                $actor = is_scalar($identifier) ? 'user:'.(string) $identifier : 'operator';
+                $actor = is_scalar($identifier) ? 'user:'.$identifier : 'operator';
 
                 $amountUsd = is_scalar($data['amount_usd'] ?? null) ? trim((string) $data['amount_usd']) : '';
                 $reason = is_scalar($data['reason'] ?? null) ? trim((string) $data['reason']) : '';

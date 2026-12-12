@@ -65,7 +65,7 @@ final readonly class StructuredCallExecutor
             $this->assets->claim($wire->assetKey, $operation->physicalCallId, $wire);
         }
 
-        $outcome = (new ProviderDispatch($this->requests, $this->options))->send($operation, $wire, $gate);
+        $outcome = new ProviderDispatch($this->requests, $this->options)->send($operation, $wire, $gate);
         if ($outcome instanceof SendClaimResult) {
             return $outcome;
         }

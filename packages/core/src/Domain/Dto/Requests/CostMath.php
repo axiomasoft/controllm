@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
+use InvalidArgumentException;
+use OverflowException;
 use Packman\Attributes\Api;
 
 /**
@@ -180,10 +182,10 @@ final class CostMath
         $effectiveTier = self::exactMul($p->tierMultiplier, $p->regionalMultiplier);
 
         if ($ttl === '30m' && $p->cacheWrite30mPerMillion === null) {
-            throw new \InvalidArgumentException("PricingSnapshot requires explicit cache_write_30m_per_million rate for plannedCacheTtl='30m'.");
+            throw new InvalidArgumentException("PricingSnapshot requires explicit cache_write_30m_per_million rate for plannedCacheTtl='30m'.");
         }
         if ($ttl === '12h' && $p->cacheWrite12hPerMillion === null) {
-            throw new \InvalidArgumentException("PricingSnapshot requires explicit cache_write_12h_per_million rate for plannedCacheTtl='12h'.");
+            throw new InvalidArgumentException("PricingSnapshot requires explicit cache_write_12h_per_million rate for plannedCacheTtl='12h'.");
         }
 
         $worstInputRate = match ($ttl) {
@@ -205,9 +207,8 @@ final class CostMath
         $totalPico = self::exactMul(self::exactAdd($inPico, $outPico), $effectiveTier);
         $micros = self::divideCeilStr($totalPico, self::MICROS_PER_USD);
         $micros = bcadd($micros, bcadd((string) $p->fixedCharge, (string) $p->cacheCreateCharge, 0), 0);
-        $micros = bcadd($micros, bcmul((string) $p->storageTokenHoursMax, (string) $p->storagePerTokenHour, 0), 0);
 
-        return $micros;
+        return bcadd($micros, bcmul((string) $p->storageTokenHoursMax, (string) $p->storagePerTokenHour, 0), 0);
     }
 
     /**
@@ -254,7 +255,7 @@ final class CostMath
     private static function assertNonNegativeDecimal(string $value, string $name): void
     {
         if (preg_match('/^\d+(?:\.\d+)?$/D', $value) !== 1) {
-            throw new \InvalidArgumentException("Invalid non-negative decimal for {$name}: {$value}");
+            throw new InvalidArgumentException("Invalid non-negative decimal for {$name}: {$value}");
         }
     }
 
@@ -262,7 +263,7 @@ final class CostMath
     {
         self::assertNonNegativeDecimal($value, $name);
         if (! is_numeric($value) || bccomp($value, '0', self::decimalScale($value)) <= 0) {
-            throw new \InvalidArgumentException("Expected positive decimal for {$name}: {$value}");
+            throw new InvalidArgumentException("Expected positive decimal for {$name}: {$value}");
         }
     }
 
@@ -270,7 +271,7 @@ final class CostMath
     private static function toIntChecked(string $value, string $message): int
     {
         if (bccomp($value, (string) PHP_INT_MAX, 0) > 0) {
-            throw new \OverflowException($message);
+            throw new OverflowException($message);
         }
 
         return (int) $value;

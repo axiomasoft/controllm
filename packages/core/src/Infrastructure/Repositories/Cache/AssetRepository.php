@@ -136,8 +136,7 @@ final readonly class AssetRepository
             if ($row->nullableString('creation_token') !== null) {
                 $previous = $this->requests->get($row->string('creation_token'));
                 if (! in_array($previous->outcome, ['not_sent', 'known_retryable_nonbillable'], true)
-                    && ! ($previous->requestState === 'completed' && ($call->purpose === OperationPurpose::CacheRefresh
-                        || $row->nullableString('expires_at') !== null && $row->bool('is_expired')))) {
+                    && ($previous->requestState !== 'completed' || $call->purpose !== OperationPurpose::CacheRefresh && ($row->nullableString('expires_at') === null || ! $row->bool('is_expired')))) {
                     throw new OperationDenied('asset_single_flight_or_unknown');
                 }
             }

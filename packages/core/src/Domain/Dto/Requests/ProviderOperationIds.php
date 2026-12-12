@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Requests;
 
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /** Allocate before a retryable transaction; no external identity changes during SQL retry. */
@@ -20,7 +21,7 @@ final readonly class ProviderOperationIds
     ) {
         foreach ([$logicalRequestId, $physicalCallId, $reservationId, $authorizationToken, $receiptId] as $id) {
             if (! Str::isUuid($id)) {
-                throw new \InvalidArgumentException('Invalid provider operation UUID.');
+                throw new InvalidArgumentException('Invalid provider operation UUID.');
             }
         }
     }

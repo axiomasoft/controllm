@@ -381,7 +381,6 @@ final readonly class SmartTargetResolver
                     classification: $classification,
                     lastTarget: $resolved,
                     lastOutcome: $normalizedOutcome,
-                    retryAfterSeconds: null,
                     attemptsExecuted: $attempt,
                     preserveReservation: true,
                 );
@@ -404,7 +403,6 @@ final readonly class SmartTargetResolver
                     classification: $classification,
                     lastTarget: $resolved,
                     lastOutcome: $normalizedOutcome,
-                    retryAfterSeconds: null,
                     attemptsExecuted: $attempt,
                 );
             }
@@ -415,7 +413,6 @@ final readonly class SmartTargetResolver
                     classification: $classification,
                     lastTarget: $resolved,
                     lastOutcome: $normalizedOutcome,
-                    retryAfterSeconds: null,
                     attemptsExecuted: $attempt,
                 );
             }

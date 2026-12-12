@@ -42,8 +42,8 @@ final readonly class ContractAttributeReader
      */
     private function constructorParameters(string $class): array
     {
-        $constructor = (new ReflectionClass($class))->getConstructor();
+        $constructor = new ReflectionClass($class)->getConstructor();
 
-        return $constructor === null ? [] : $constructor->getParameters();
+        return $constructor?->getParameters() ?? [];
     }
 }

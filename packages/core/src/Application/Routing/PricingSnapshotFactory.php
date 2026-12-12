@@ -201,7 +201,7 @@ final readonly class PricingSnapshotFactory
         $thinkingIncludedInOutput = (bool) ($pricingData['thinking_included_in_output'] ?? $model->thinkingIncludedInOutput());
         $thinkingMaxTokens = 0;
         if (! $thinkingIncludedInOutput
-            && (($resolvedEffort !== null && ! in_array($resolvedEffort, ['none'], true))
+            && (($resolvedEffort !== null && $resolvedEffort !== 'none')
                 || GeminiGenerateContentClient::isGemini4($model->model_key))) {
             $thinkingMaxTokens = $outputMaxTokens;
         }

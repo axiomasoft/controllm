@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use ControLlm\Infrastructure\Repositories\Cache\AssetReadRepository;
 use ControLlm\Infrastructure\Repositories\Cache\AssetRepository;
 use ControLlm\Infrastructure\Repositories\Request\CallScopeRepository;
+use ControLlm\Infrastructure\Repositories\Request\ProviderRow;
 use Illuminate\Console\Command;
 use Packman\Attributes\Api;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -61,7 +62,7 @@ final class PruneCachesCommand extends Command
 
             $this->table(
                 ['purpose', 'calls', 'prompt_tokens', 'cached_tokens'],
-                array_map(static fn ($r): array => [
+                array_map(static fn (ProviderRow $r): array => [
                     $r->string('purpose'),
                     $r->int('calls'),
                     $r->nullableInt('prompt_tokens'),
@@ -74,7 +75,7 @@ final class PruneCachesCommand extends Command
 
         $this->table(
             ['provider', 'account', 'api', 'model', 'cache', 'expires_at'],
-            array_map(static fn ($r): array => [
+            array_map(static fn (ProviderRow $r): array => [
                 $r->string('provider'),
                 $r->string('account_id'),
                 $r->string('api_surface'),

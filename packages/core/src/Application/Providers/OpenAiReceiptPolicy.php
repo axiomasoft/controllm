@@ -359,7 +359,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
                 return new ProviderErrorClassification(
                     kind: ProviderErrorKind::SpendLimitExceeded,
                     providerCode: $errorCode,
-                    retryAfterSeconds: null,
                     pauseBillingGroup: false,
                     shouldFailFast: true,
                     errorCode: $parsedCode,
@@ -369,7 +368,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
                 return new ProviderErrorClassification(
                     kind: ProviderErrorKind::BalanceExhausted,
                     providerCode: $parsedCode->value,
-                    retryAfterSeconds: null,
                     pauseBillingGroup: false,
                     shouldFailFast: true,
                     errorCode: $parsedCode,
@@ -379,7 +377,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
                 return new ProviderErrorClassification(
                     kind: ProviderErrorKind::SpendLimitExceeded,
                     providerCode: $signal,
-                    retryAfterSeconds: null,
                     pauseBillingGroup: false,
                     shouldFailFast: true,
                     errorCode: $parsedType,
@@ -389,7 +386,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
                 return new ProviderErrorClassification(
                     kind: ProviderErrorKind::BalanceExhausted,
                     providerCode: $signal,
-                    retryAfterSeconds: null,
                     pauseBillingGroup: false,
                     shouldFailFast: true,
                     errorCode: $parsedType,
@@ -412,7 +408,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
             return new ProviderErrorClassification(
                 kind: ProviderErrorKind::BalanceExhausted,
                 providerCode: $signal ?? $resolved->value,
-                retryAfterSeconds: null,
                 pauseBillingGroup: false,
                 shouldFailFast: true,
                 errorCode: $resolved,
@@ -425,7 +420,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
             return new ProviderErrorClassification(
                 kind: ProviderErrorKind::AuthExpired,
                 providerCode: $signal,
-                retryAfterSeconds: null,
                 pauseBillingGroup: false,
                 shouldFailFast: true,
                 errorCode: $resolved,
@@ -447,7 +441,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
             return new ProviderErrorClassification(
                 kind: ProviderErrorKind::ContextLengthExceeded,
                 providerCode: ProviderErrorCode::ContextLengthExceeded->value,
-                retryAfterSeconds: null,
                 pauseBillingGroup: false,
                 shouldFailFast: true,
                 errorCode: ProviderErrorCode::ContextLengthExceeded,
@@ -469,7 +462,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
             return new ProviderErrorClassification(
                 kind: ProviderErrorKind::ClientRejected,
                 providerCode: $signal,
-                retryAfterSeconds: null,
                 pauseBillingGroup: false,
                 shouldFailFast: true,
                 errorCode: $parsedCode ?? $parsedType,
@@ -479,7 +471,6 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
         return new ProviderErrorClassification(
             kind: ProviderErrorKind::Unknown,
             providerCode: $signal,
-            retryAfterSeconds: null,
             pauseBillingGroup: false,
             shouldFailFast: false,
             errorCode: $parsedCode ?? $parsedType,

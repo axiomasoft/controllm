@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Cache;
 
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 #[Api(since: '1.0')]
@@ -27,7 +28,7 @@ final readonly class ProviderFileAsset
             || ! in_array($state, ['PROCESSING', 'ACTIVE', 'FAILED'], true)
             || strtotime($expiresAt) === false
             || ($fileSizeBytes !== null && $fileSizeBytes < 1)) {
-            throw new \InvalidArgumentException('Invalid provider file metadata.');
+            throw new InvalidArgumentException('Invalid provider file metadata.');
         }
     }
 

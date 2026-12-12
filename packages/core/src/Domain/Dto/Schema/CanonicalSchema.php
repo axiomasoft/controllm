@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Schema;
 
 use ControLlm\Application\Schema\CanonicalJson;
+use InvalidArgumentException;
+use LogicException;
 use Packman\Attributes\Api;
 use stdClass;
 
@@ -20,7 +22,7 @@ final readonly class CanonicalSchema
     {
         $schemaVersion = is_array($definition) ? ($definition['$schema'] ?? null) : ($definition->{'$schema'} ?? null);
         if ($schemaVersion !== null && $schemaVersion !== 'https://json-schema.org/draft/2020-12/schema') {
-            throw new \InvalidArgumentException('Only JSON Schema draft 2020-12 is canonical.');
+            throw new InvalidArgumentException('Only JSON Schema draft 2020-12 is canonical.');
         }
         if (is_array($definition)) {
             $payload = [...$definition, '$schema' => 'https://json-schema.org/draft/2020-12/schema'];
@@ -30,7 +32,7 @@ final readonly class CanonicalSchema
         }
         $this->json = CanonicalJson::encode($payload);
         if (strlen($this->json) > 262144) {
-            throw new \InvalidArgumentException('Canonical schema size limit.');
+            throw new InvalidArgumentException('Canonical schema size limit.');
         }
         $this->hash = hash('sha256', $this->json);
     }
@@ -39,7 +41,7 @@ final readonly class CanonicalSchema
     {
         $schema = json_decode($this->json, flags: JSON_THROW_ON_ERROR);
         if (! $schema instanceof stdClass) {
-            throw new \LogicException('Canonical schema must be an object.');
+            throw new LogicException('Canonical schema must be an object.');
         }
 
         return $schema;

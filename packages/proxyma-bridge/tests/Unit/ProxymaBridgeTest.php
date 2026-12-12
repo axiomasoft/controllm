@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\ProxymaBridge\Tests\Unit;
 
 use ControLlm\Application\Execution\ProviderOperationPlan;
+use ControLlm\Application\Execution\ProviderTransportOutcome;
 use ControLlm\Application\Execution\ProviderWireRequest;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
@@ -122,7 +123,7 @@ function makeAuthorizedWireRequest(ProviderWireRequest $wire, string $physicalCa
     $operationId = Uuid::random();
     $attemptId = Uuid::fromString($physicalCallId);
     $permitId = Uuid::random();
-    $body = WireBody::fromString((string) $wire->body);
+    $body = WireBody::fromString($wire->body);
 
     $proxyWire = new WireRequest(
         operationId: $operationId,
@@ -332,7 +333,7 @@ it('enforces single-use, maps outcomes, and propagates provedNotSent on Dispatch
         ->and($outcome->body())->toBe('{"ok":true}')
         ->and($outcome->responseHeadReceived)->toBeTrue()
         ->and($outcome->transportAttachment)->toBeInstanceOf(AttemptResult::class)
-        ->and(fn () => $transport->sendOnce($wire))->toThrow(LogicException::class);
+        ->and(fn (): ProviderTransportOutcome => $transport->sendOnce($wire))->toThrow(LogicException::class);
 
     // Pre-send window expired with proof
     $proofs = new class implements AttemptProofQueries
@@ -442,7 +443,7 @@ it('routes OpenAI costs requests through OutboundClient', function (): void {
     expect($res)->toBe(['status' => 200, 'body' => '{"data":[]}']);
 
     $client->block = true;
-    expect(fn () => $costs->get('https://api.openai.com', 'https://api.openai.com/v1/organization/costs', 'sk-admin', 10))
+    expect(fn (): array => $costs->get('https://api.openai.com', 'https://api.openai.com/v1/organization/costs', 'sk-admin', 10))
         ->toThrow(RuntimeException::class);
 });
 

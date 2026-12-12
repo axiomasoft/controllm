@@ -319,7 +319,6 @@ final readonly class FailureDispositionHandler
 
         return new ProviderErrorClassification(
             kind: $httpStatus === 402 ? ProviderErrorKind::BalanceExhausted : ProviderErrorKind::Unknown,
-            providerCode: null,
             retryAfterSeconds: ProviderErrorClassification::parseRetryAfterSeconds($headers, $clock->getTimestamp()),
             pauseBillingGroup: $providerCode === 'gemini' && $httpStatus === 402,
             shouldFailFast: $httpStatus === 402,

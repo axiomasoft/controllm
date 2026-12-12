@@ -6,6 +6,7 @@ namespace ControLlm\Domain\Dto\Cache;
 
 use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Domain\Dto\Requests\PromptSnapshot;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /** The complete immutable prefix; task instructions remain a separate user part. */
@@ -19,11 +20,11 @@ final readonly class CachePrefix
     public function __construct(public ContextCacheKey $key, public PromptSnapshot $system, array $files)
     {
         if ($files === [] || ! array_is_list($files)) {
-            throw new \InvalidArgumentException('Cache prefix requires ordered files.');
+            throw new InvalidArgumentException('Cache prefix requires ordered files.');
         }
         if ($key->systemHash !== $system->hash
             || $key->contentOrderingHash !== self::orderingHash($files)) {
-            throw new \InvalidArgumentException('Cache prefix identity drift.');
+            throw new InvalidArgumentException('Cache prefix identity drift.');
         }
         foreach ($files as $file) {
             $file->key->assertContext($key->context);

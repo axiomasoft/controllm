@@ -6,6 +6,7 @@ namespace ControLlm\Domain\Dto\Routing;
 
 use ControLlm\Contracts\Prompts\LlmPurpose;
 use ControLlm\Domain\Enums\ComplexityTier;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /**
@@ -40,24 +41,24 @@ final readonly class TargetSelectionRequest
         public array $excludedTargetIds = [],
     ) {
         if ($docType === '') {
-            throw new \InvalidArgumentException('TargetSelectionRequest requires non-empty docType.');
+            throw new InvalidArgumentException('TargetSelectionRequest requires non-empty docType.');
         }
         $purposeValue = $purpose instanceof LlmPurpose ? $purpose->value : $purpose;
         if ($purposeValue === '') {
-            throw new \InvalidArgumentException('TargetSelectionRequest requires non-empty purpose.');
+            throw new InvalidArgumentException('TargetSelectionRequest requires non-empty purpose.');
         }
         $tierValue = $tier instanceof ComplexityTier ? $tier->value : $tier;
         if ($tierValue === '') {
-            throw new \InvalidArgumentException('TargetSelectionRequest requires non-empty tier.');
+            throw new InvalidArgumentException('TargetSelectionRequest requires non-empty tier.');
         }
         if ($estimatedInputTokens < 0 || $estimatedOutputTokens < 0) {
-            throw new \InvalidArgumentException('Token estimates must be non-negative.');
+            throw new InvalidArgumentException('Token estimates must be non-negative.');
         }
         if ($pageCount < 1) {
-            throw new \InvalidArgumentException('Page count must be at least 1.');
+            throw new InvalidArgumentException('Page count must be at least 1.');
         }
         if ($expectedPrefixReuses < 0) {
-            throw new \InvalidArgumentException('Expected prefix reuses must be non-negative.');
+            throw new InvalidArgumentException('Expected prefix reuses must be non-negative.');
         }
 
         $this->purposeValue = $purposeValue;

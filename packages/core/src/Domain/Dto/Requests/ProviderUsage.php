@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Requests;
 
 use ControLlm\Application\Schema\CanonicalJson;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /** Output excludes thinking; pricing declares whether thinking is already billed with output. */
@@ -37,7 +38,7 @@ final readonly class ProviderUsage
     ) {
         foreach ([$uncachedInput, $cachedInput, $output, $thinking, $cacheStorageTokenHours, $cacheWrite30m, $cacheWrite12h] as $value) {
             if ($value < 0) {
-                throw new \InvalidArgumentException('Invalid factual provider usage.');
+                throw new InvalidArgumentException('Invalid factual provider usage.');
             }
         }
     }
@@ -67,7 +68,7 @@ final readonly class ProviderUsage
         }
         $decoded = json_decode($json, associative: true, depth: 8, flags: JSON_THROW_ON_ERROR);
         if (! is_array($decoded)) {
-            throw new \InvalidArgumentException('Invalid provider usage codec.');
+            throw new InvalidArgumentException('Invalid provider usage codec.');
         }
 
         return (array_key_exists('cache_write_30m', $decoded) || array_key_exists('cache_write_12h', $decoded)) ? 2 : 1;
@@ -77,7 +78,7 @@ final readonly class ProviderUsage
     {
         $value = json_decode($json, associative: true, depth: 8, flags: JSON_THROW_ON_ERROR);
         if (! is_array($value)) {
-            throw new \InvalidArgumentException('Invalid provider usage codec.');
+            throw new InvalidArgumentException('Invalid provider usage codec.');
         }
 
         $presentKeys = array_keys($value);
@@ -85,20 +86,20 @@ final readonly class ProviderUsage
         if (array_diff(self::REQUIRED_KEYS, $presentKeys) !== []
             || array_diff($presentKeys, $allowedKeys) !== []
             || ! is_bool($value['unknown'])) {
-            throw new \InvalidArgumentException('Invalid provider usage codec.');
+            throw new InvalidArgumentException('Invalid provider usage codec.');
         }
 
         $intKeys = ['uncached_input', 'cached_input', 'output', 'thinking', 'cache_storage_token_hours'];
         foreach ($intKeys as $key) {
             if (! is_int($value[$key])) {
-                throw new \InvalidArgumentException('Invalid provider usage counter.');
+                throw new InvalidArgumentException('Invalid provider usage counter.');
             }
         }
 
         $cacheWrite30m = 0;
         if (array_key_exists('cache_write_30m', $value)) {
             if (! is_int($value['cache_write_30m'])) {
-                throw new \InvalidArgumentException('Invalid provider usage counter.');
+                throw new InvalidArgumentException('Invalid provider usage counter.');
             }
             $cacheWrite30m = $value['cache_write_30m'];
         }
@@ -106,7 +107,7 @@ final readonly class ProviderUsage
         $cacheWrite12h = 0;
         if (array_key_exists('cache_write_12h', $value)) {
             if (! is_int($value['cache_write_12h'])) {
-                throw new \InvalidArgumentException('Invalid provider usage counter.');
+                throw new InvalidArgumentException('Invalid provider usage counter.');
             }
             $cacheWrite12h = $value['cache_write_12h'];
         }

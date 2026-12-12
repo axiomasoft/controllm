@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Reporting;
 
 use Carbon\CarbonInterface;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /**
@@ -26,7 +27,7 @@ final readonly class UsageQuery
         public string $currency = 'USD',
     ) {
         if (preg_match('/^[A-Z]{3}$/D', $currency) !== 1) {
-            throw new \InvalidArgumentException('Invalid usage currency.');
+            throw new InvalidArgumentException('Invalid usage currency.');
         }
     }
 

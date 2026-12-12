@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Reporting;
 
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /**
@@ -24,7 +25,7 @@ final readonly class UsageReport
         public bool $beyondHorizon,
     ) {
         if ($beyondHorizon && $signature->horizonFrom === null) {
-            throw new \InvalidArgumentException('An unbounded source has no retention cutoff.');
+            throw new InvalidArgumentException('An unbounded source has no retention cutoff.');
         }
     }
 }

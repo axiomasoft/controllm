@@ -262,8 +262,8 @@ final readonly class AsyncOperationRepository
     private function seenEventIds(ProviderRow $row): array
     {
         $rawIds = json_decode($row->string('webhook_event_ids'), true, flags: JSON_THROW_ON_ERROR);
-        $seenIds = is_array($rawIds) ? array_values(array_filter($rawIds, 'is_string')) : [];
-        $normalized = array_map('strtolower', $seenIds);
+        $seenIds = is_array($rawIds) ? array_values(array_filter($rawIds, is_string(...))) : [];
+        $normalized = array_map(strtolower(...), $seenIds);
 
         $previousEventId = $row->nullableString('last_webhook_event_id');
         if ($previousEventId !== null) {
@@ -290,7 +290,7 @@ final readonly class AsyncOperationRepository
         $existing = is_array($rawExisting) ? $rawExisting : [];
         $rawEventIds = $existing['event_ids'] ?? null;
         $eventIds = is_array($rawEventIds)
-            ? array_values(array_unique(array_map('strtolower', array_filter($rawEventIds, 'is_string'))))
+            ? array_values(array_unique(array_map(strtolower(...), array_filter($rawEventIds, is_string(...)))))
             : [];
 
         if (in_array($normalizedEventId, $eventIds, true)) {
@@ -345,7 +345,7 @@ final readonly class AsyncOperationRepository
 
             $pendingStatus = is_string($pending['status'] ?? null) ? AsyncOperationStatus::tryFrom($pending['status']) : null;
             $pendingEventIds = is_array($pending['event_ids'] ?? null)
-                ? array_values(array_unique(array_map('strtolower', array_filter($pending['event_ids'], 'is_string'))))
+                ? array_values(array_unique(array_map(strtolower(...), array_filter($pending['event_ids'], is_string(...)))))
                 : [];
             $lastEventId = is_string($pending['last_event_id'] ?? null) ? strtolower($pending['last_event_id']) : ($pendingEventIds !== [] ? end($pendingEventIds) : null);
             $receivedAt = is_string($pending['received_at'] ?? null) ? $pending['received_at'] : gmdate('Y-m-d\TH:i:s.u\Z');

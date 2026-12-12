@@ -75,12 +75,6 @@ final readonly class ProviderEndpointPolicy
 
     private function isAllowListedHost(string $host): bool
     {
-        foreach ($this->wireOptions->allowedPrivateHosts as $allowed) {
-            if (strtolower(trim($allowed, "[] \t\n\r\0\x0B")) === $host) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->wireOptions->allowedPrivateHosts, fn (string $allowed): bool => strtolower(trim($allowed, "[] \t\n\r\0\x0B")) === $host);
     }
 }

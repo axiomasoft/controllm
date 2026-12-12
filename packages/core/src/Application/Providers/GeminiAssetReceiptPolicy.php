@@ -50,7 +50,6 @@ final readonly class GeminiAssetReceiptPolicy implements AssetRecoveryPolicy, He
             return new ProviderErrorClassification(
                 kind: ProviderErrorKind::BalanceExhausted,
                 providerCode: self::PREPAY_402_CODE,
-                retryAfterSeconds: null,
                 pauseBillingGroup: true,
                 shouldFailFast: true,
                 errorCode: ProviderErrorCode::GeminiPrepayBalanceExhausted,
@@ -75,7 +74,6 @@ final readonly class GeminiAssetReceiptPolicy implements AssetRecoveryPolicy, He
                 return new ProviderErrorClassification(
                     kind: ProviderErrorKind::DailyQuotaExhausted,
                     providerCode: $dailyQuotaId,
-                    retryAfterSeconds: null,
                     pauseBillingGroup: false,
                     shouldFailFast: true,
                     errorCode: ProviderErrorCode::DailyQuotaExhausted,
@@ -107,7 +105,6 @@ final readonly class GeminiAssetReceiptPolicy implements AssetRecoveryPolicy, He
             return new ProviderErrorClassification(
                 kind: ProviderErrorKind::AuthExpired,
                 providerCode: $grpcStatus,
-                retryAfterSeconds: null,
                 pauseBillingGroup: false,
                 shouldFailFast: true,
                 errorCode: ProviderErrorCode::AuthExpired,
@@ -129,7 +126,6 @@ final readonly class GeminiAssetReceiptPolicy implements AssetRecoveryPolicy, He
             return new ProviderErrorClassification(
                 kind: ProviderErrorKind::ClientRejected,
                 providerCode: $grpcStatus,
-                retryAfterSeconds: null,
                 pauseBillingGroup: false,
                 shouldFailFast: true,
             );
@@ -138,7 +134,6 @@ final readonly class GeminiAssetReceiptPolicy implements AssetRecoveryPolicy, He
         return new ProviderErrorClassification(
             kind: ProviderErrorKind::Unknown,
             providerCode: $grpcStatus,
-            retryAfterSeconds: null,
             pauseBillingGroup: false,
             shouldFailFast: false,
         );

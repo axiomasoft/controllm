@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Domain\Dto\Reporting;
 
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /**
@@ -24,7 +25,7 @@ final readonly class UsageSignature
         public CarbonImmutable $asOf,
     ) {
         if (($horizonMonths === null) !== ($horizonFrom === null) || $horizonMonths !== null && $horizonMonths < 0 || $lagSeconds < 0) {
-            throw new \InvalidArgumentException('Invalid usage retention signature.');
+            throw new InvalidArgumentException('Invalid usage retention signature.');
         }
     }
 

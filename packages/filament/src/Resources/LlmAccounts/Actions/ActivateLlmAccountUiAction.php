@@ -46,7 +46,7 @@ final class ActivateLlmAccountUiAction
             ->action(static function (LlmAccount $record, array $data): void {
                 $user = Auth::user();
                 $identifier = $user instanceof Authenticatable ? $user->getAuthIdentifier() : null;
-                $actor = is_scalar($identifier) ? 'user:'.(string) $identifier : 'operator';
+                $actor = is_scalar($identifier) ? 'user:'.$identifier : 'operator';
                 $actorId = is_int($identifier) ? $identifier : null;
 
                 $reason = is_scalar($data['reason'] ?? null) ? trim((string) $data['reason']) : 'Balance topped up';

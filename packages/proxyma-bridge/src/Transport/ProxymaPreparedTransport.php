@@ -149,7 +149,7 @@ final class ProxymaPreparedTransport implements PreparedTransport
             'appconnect_time' => $proxyMetrics->tlsHandshakeMs / 1000,
             'starttransfer_time' => $proxyMetrics->firstByteMs / 1000,
             'total_time' => $proxyMetrics->totalMs / 1000,
-            'http_code' => $response === null ? 0 : $response->statusCode,
+            'http_code' => $response->statusCode ?? 0,
             'size_download' => $result->wireBytes,
         ];
 

@@ -37,10 +37,10 @@ final readonly class GeminiWireCodec implements ProviderWireCodec
         if ($surface === 'interactions') {
             $plan->generation?->capabilities?->assertContext($plan->context, 'interactions');
 
-            return (new GeminiInteractionsClient($origin, $this->wireOptions))->compileGeneration($plan, $origin);
+            return new GeminiInteractionsClient($origin, $this->wireOptions)->compileGeneration($plan, $origin);
         }
 
-        return (new GeminiGenerateContentClient($origin, $this->wireOptions))->compile($plan);
+        return new GeminiGenerateContentClient($origin, $this->wireOptions)->compile($plan);
     }
 
     #[Override]
@@ -53,8 +53,8 @@ final readonly class GeminiWireCodec implements ProviderWireCodec
         );
 
         return $surface === 'interactions'
-            ? (new GeminiInteractionsClient(wireOptions: $this->wireOptions))->decodeGeneration($receipt)
-            : (new GeminiGenerateContentClient(wireOptions: $this->wireOptions))->decode($receipt->body);
+            ? new GeminiInteractionsClient(wireOptions: $this->wireOptions)->decodeGeneration($receipt)
+            : new GeminiGenerateContentClient(wireOptions: $this->wireOptions)->decode($receipt->body);
     }
 
     #[Override]

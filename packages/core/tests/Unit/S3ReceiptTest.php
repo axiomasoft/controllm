@@ -11,6 +11,7 @@ use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Domain\Dto\Requests\AuthorizedProviderOperation;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
 use ControLlm\Domain\Dto\Requests\ProviderCall;
+use ControLlm\Domain\Dto\Requests\VerifiedReceipt;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Errors\OperationDenied;
 use ControLlm\Errors\ReceiptUnavailable;
@@ -52,7 +53,7 @@ it('publishes receipts conditionally through the S3 client and checks the stored
         $stored ??= $request['Body'];
     });
     $disk->allows('exists')->with('r.gz')->andReturnTrue();
-    $disk->allows('size')->with('r.gz')->andReturnUsing(function () use (&$stored) {
+    $disk->allows('size')->with('r.gz')->andReturnUsing(function () use (&$stored): int {
         return strlen($stored);
     });
     $disk->allows('get')->with('r.gz')->andReturnUsing(function () use (&$stored) {
@@ -61,7 +62,7 @@ it('publishes receipts conditionally through the S3 client and checks the stored
     $first = $store->put($call, 429, '{}', ['Retry-After' => '45']);
     expect($first->assessment->retryAfterSeconds)->toBe(45)
         ->and($store->put($call, 429, '{}', ['Retry-After' => '45'])->hash)->toBe($first->hash)
-        ->and(fn () => $store->put($call, 200, '{}'))->toThrow(OperationDenied::class, 'immutable_receipt_conflict');
+        ->and(fn (): VerifiedReceipt => $store->put($call, 200, '{}'))->toThrow(OperationDenied::class, 'immutable_receipt_conflict');
     $client->expects('putObject')->andThrow(new RuntimeException('unavailable'));
-    expect(fn () => $store->put($call, 200, '{}'))->toThrow(ReceiptUnavailable::class);
+    expect(fn (): VerifiedReceipt => $store->put($call, 200, '{}'))->toThrow(ReceiptUnavailable::class);
 });

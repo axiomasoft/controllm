@@ -7,6 +7,7 @@ namespace ControLlm\Domain\Dto\Requests;
 use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Domain\Enums\OperationPurpose;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 #[Api(since: '1.0')]
@@ -25,11 +26,11 @@ final readonly class RequestIdentity
     ) {
         foreach ([$recipeHash, $inputHash] as $hash) {
             if (preg_match('/^[a-f0-9]{64}$/D', $hash) !== 1) {
-                throw new \InvalidArgumentException('Invalid request hash.');
+                throw new InvalidArgumentException('Invalid request hash.');
             }
         }
         if ($semanticReaskOrdinal < 0 || $semanticReaskOrdinal > 2 || ! Str::isUuid($replayIntentId)) {
-            throw new \InvalidArgumentException('Invalid semantic/replay identity.');
+            throw new InvalidArgumentException('Invalid semantic/replay identity.');
         }
 
         $payload = [

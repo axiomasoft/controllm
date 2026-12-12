@@ -128,7 +128,7 @@ final class ExecutionTargetResource extends Resource
                             ->label(__('controllm::controllm.execution_targets.locally_enabled')),
                     ])
                     ->using(static function (ExecutionTarget $record, array $data): void {
-                        abort_unless(static::canEdit($record), 403);
+                        abort_unless(self::canEdit($record), 403);
                         $record->locally_enabled = (bool) ($data['locally_enabled'] ?? false);
                         $record->save();
                     }),

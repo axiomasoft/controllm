@@ -6,6 +6,7 @@ namespace ControLlm\Domain\Dto\Cache;
 
 use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 #[Api(since: '1.0')]
@@ -16,7 +17,7 @@ final readonly class FileAssetKey
     public function __construct(public PinnedLlmContext $context, public string $contentHash, public string $mime)
     {
         if (preg_match('/^[a-f0-9]{64}$/D', $contentHash) !== 1 || preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~D', $mime) !== 1) {
-            throw new \InvalidArgumentException('Invalid immutable file identity.');
+            throw new InvalidArgumentException('Invalid immutable file identity.');
         }
         $identity = $context->catalogAccountId !== null
             ? [$context->provider, $context->account, $context->catalogAccountId, $context->apiVersion, $contentHash, $mime]
@@ -30,7 +31,7 @@ final readonly class FileAssetKey
             || $context->account !== $this->context->account
             || $context->catalogAccountId !== $this->context->catalogAccountId
             || $context->apiVersion !== $this->context->apiVersion) {
-            throw new \InvalidArgumentException('File belongs to a different provider/account/API.');
+            throw new InvalidArgumentException('File belongs to a different provider/account/API.');
         }
     }
 

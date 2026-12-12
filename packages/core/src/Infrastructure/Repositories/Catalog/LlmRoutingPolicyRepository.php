@@ -86,7 +86,7 @@ final readonly class LlmRoutingPolicyRepository
         int $pageCount,
         iterable $aliasResolvers = [],
     ): ?string {
-        if (! in_array($policy->scope_key, array_values(array_unique([$scopeKey, 'any'])), true)) {
+        if (! in_array($policy->scope_key, array_unique([$scopeKey, 'any']), true)) {
             return 'policy_scope_key_mismatch';
         }
 
@@ -94,7 +94,7 @@ final readonly class LlmRoutingPolicyRepository
             return 'policy_purpose_mismatch';
         }
 
-        if (! in_array($policy->complexity_tier, array_values(array_unique([$tier, 'any'])), true)) {
+        if (! in_array($policy->complexity_tier, array_unique([$tier, 'any']), true)) {
             return 'policy_complexity_tier_mismatch';
         }
 
