@@ -39,6 +39,9 @@ final readonly class DirectOpenAiCostsTransport implements OpenAiCostsTransport
         $response = $factory->createPendingRequest()
             ->withToken($adminKey)
             ->acceptJson()
+            // The origin pin and endpoint policy vet only the first URL; never follow a redirect
+            // with the organization admin key.
+            ->withoutRedirecting()
             ->connectTimeout($this->wireOptions->connectTimeoutSeconds)
             ->timeout(max(1, $timeoutSeconds))
             ->get($url);

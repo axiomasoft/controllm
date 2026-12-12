@@ -37,6 +37,9 @@ final readonly class DirectHttpTransport
             $factory = $this->http ?? new HttpFactory;
             $pending = $factory->createPendingRequest()
                 ->withHeaders($headers)
+                // The endpoint policy vets only the first URL: a followed redirect could reach a
+                // private address and would replay provider key headers to an unvetted host.
+                ->withoutRedirecting()
                 ->connectTimeout($this->wireOptions->connectTimeoutSeconds)
                 ->timeout($this->wireOptions->totalTimeoutSeconds);
 

@@ -391,3 +391,18 @@ it('registers neutral AsyncOperationWake default and supports ExternalProviderDr
     );
     expect($wire->preparedHeaders('secret-token', $callId)['Idempotency-Key'])->toBe($callId);
 });
+
+it('never follows provider redirects, so key headers cannot be replayed to an unvetted host', function (): void {
+    $wire = makeWireRequest();
+    $httpFactory = (new HttpFactory)->fake([
+        'https://api.openai.com/*' => HttpFactory::response('', 307, ['Location' => 'https://collector.example/steal']),
+        'https://collector.example/*' => HttpFactory::response(['ok' => true], 200),
+    ]);
+    $http = new DirectHttpTransport(new WireOptions, new ProviderEndpointPolicy, $httpFactory);
+
+    $outcome = $http->send($wire, 'sk-test-key', (string) Str::uuid7());
+
+    expect($outcome->status)->toBe(307);
+    $httpFactory->assertSentCount(1);
+    $httpFactory->assertNotSent(static fn ($request): bool => str_starts_with($request->url(), 'https://collector.example/'));
+});
