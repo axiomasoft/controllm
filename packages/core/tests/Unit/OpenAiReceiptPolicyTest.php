@@ -184,7 +184,7 @@ it('never revives a deleted file from stale processed status', function (): void
 it('recognizes HTTP dates for a temporary outage and ignores them for permanent quota errors', function (): void {
     $policy = new OpenAiReceiptPolicy;
     $now = 1800000000;
-    $headers = ['rEtRy-aFtEr' => [gmdate(DATE_RFC7231, $now + 90)]];
+    $headers = ['rEtRy-aFtEr' => [gmdate('D, d M Y H:i:s', $now + 90).' GMT']];
     expect($policy->classifyHttpError(503, '', $headers, $now)->retryAfterSeconds)->toBe(90)
         ->and($policy->classifyHttpError(429, '{"error":{"type":"credit_balance_exhausted"}}', $headers, $now)->retryAfterSeconds)->toBeNull();
 });
