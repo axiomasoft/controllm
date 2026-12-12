@@ -173,7 +173,11 @@ it('uses sampling only for supported non-reasoning requests', function (): void 
         expect($body['temperature'])->toBe(0.5)
             ->and($client->isUncachedGenerationBody($wire->body))->toBeTrue();
     }
-    expect(OpenAiResponsesClient::isAllowedEffort('o3-mini', 'none'))->toBeFalse();
+    expect(OpenAiResponsesClient::isAllowedEffort('o3-mini', 'none'))->toBeFalse()
+        ->and(OpenAiResponsesClient::isAllowedEffort('gpt-6-luna', 'minimal'))->toBeFalse()
+        ->and(OpenAiResponsesClient::isAllowedEffort('GPT-6-Luna-2026-06-01', 'minimal'))->toBeFalse()
+        ->and(OpenAiResponsesClient::isAllowedEffort('gpt-6-luna', 'none'))->toBeTrue()
+        ->and(OpenAiResponsesClient::isAllowedEffort('gpt-6-luna', 'low'))->toBeTrue();
 });
 
 it('preserves partial text only on verified length receipts without making it a completed result', function (string $finish, array $message, string $reason, string $fragment): void {

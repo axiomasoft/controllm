@@ -37,6 +37,11 @@ final readonly class OpenAiResponsesClient implements ProviderWireCodec
             return false;
         }
 
+        $name = strtolower($model);
+        if ($effort === 'minimal' && ($name === 'gpt-6-luna' || str_starts_with($name, 'gpt-6-luna-'))) {
+            return false;
+        }
+
         return $effort !== 'none' || self::supportsEffortNone($model);
     }
 
