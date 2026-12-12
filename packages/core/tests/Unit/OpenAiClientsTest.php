@@ -8,15 +8,19 @@ use ControLlm\Application\Execution\ProviderGenerationInput;
 use ControLlm\Application\Execution\ProviderOperationPlan;
 use ControLlm\Application\Providers\OpenAiChatCompletionsClient;
 use ControLlm\Application\Providers\OpenAiFileClient;
+use ControLlm\Application\Providers\OpenAiReceiptPolicy;
 use ControLlm\Application\Providers\OpenAiResponsesClient;
 use ControLlm\Domain\Dto\Cache\FileAssetKey;
 use ControLlm\Domain\Dto\Cache\ProviderCapabilities;
 use ControLlm\Domain\Dto\Cache\ProviderFileAsset;
+use ControLlm\Domain\Dto\Requests\AuthorizedProviderOperation;
 use ControLlm\Domain\Dto\Requests\InlineFileAttachment;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
 use ControLlm\Domain\Dto\Requests\PromptSnapshot;
+use ControLlm\Domain\Dto\Requests\ProviderCall;
 use ControLlm\Domain\Dto\Requests\RequestIdentity;
+use ControLlm\Domain\Dto\Requests\VerifiedReceipt;
 use ControLlm\Domain\Dto\Schema\ProviderSchema;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Errors\OperationDenied;
@@ -171,3 +175,31 @@ it('uses sampling only for supported non-reasoning requests', function (): void 
     }
     expect(OpenAiResponsesClient::isAllowedEffort('o3-mini', 'none'))->toBeFalse();
 });
+
+it('preserves partial text only on verified length receipts without making it a completed result', function (string $finish, array $message, string $reason, string $fragment): void {
+    $body = json_encode([
+        'choices' => [['finish_reason' => $finish, 'message' => $message]],
+        'usage' => ['prompt_tokens' => 100, 'completion_tokens' => 20],
+    ], JSON_THROW_ON_ERROR);
+    $assessment = (new OpenAiReceiptPolicy)->assess(OperationPurpose::Generate, 200, $body);
+    $hash = hash('sha256', $body);
+    $call = new ProviderCall(
+        new AuthorizedProviderOperation('logical', 'physical', 1, 'token', 'owner', 1, 'reservation'),
+        OperationPurpose::Generate, str_repeat('a', 64), str_repeat('b', 64), openAiClientPlan(OperationPurpose::Generate)->context,
+        'USD', 'period', '0.10000000', 'completed', true, 'receipt', 'local', 'r.json', $hash, 'success', $assessment,
+    );
+    $client = new OpenAiChatCompletionsClient;
+    $result = $client->decodeGeneration(new VerifiedReceipt($call, $hash, 200, $body, $assessment));
+    expect($result->finishReason)->toBe($reason)
+        ->and($result->modelJson)->toBe($fragment)
+        ->and($result->unexpectedContent)->toBe($reason === 'UNSUPPORTED')
+        ->and($client->decode($body)->modelJson)->toBe('');
+})->with([
+    'partial JSON' => ['length', ['content' => '{"ok":'], 'MAX_TOKENS', '{"ok":'],
+    'text parts' => ['length', ['content' => [['type' => 'text', 'text' => '{"ok"'], ['type' => 'text', 'text' => ':']]], 'MAX_TOKENS', '{"ok":'],
+    'missing text' => ['length', ['content' => null], 'MAX_TOKENS', ''],
+    'refusal' => ['length', ['content' => 'partial', 'refusal' => 'refused'], 'REFUSAL', ''],
+    'tool call' => ['length', ['content' => 'partial', 'tool_calls' => [['id' => 'a']]], 'UNSUPPORTED', ''],
+    'safety' => ['content_filter', ['content' => 'partial'], 'SAFETY', ''],
+    'unknown' => ['other', ['content' => 'partial'], 'UNSUPPORTED', ''],
+]);

@@ -114,10 +114,16 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
     #[Override]
     public function decodeGeneration(VerifiedReceipt $receipt): GenerationResponse
     {
-        return $this->decode($receipt->body);
+        // Preserve the receipt fragment for diagnostics. MAX_TOKENS still requires a split.
+        return $this->decodePayload($receipt->body, preservePartial: true);
     }
 
     public function decode(string $body): GenerationResponse
+    {
+        return $this->decodePayload($body, preservePartial: false);
+    }
+
+    private function decodePayload(string $body, bool $preservePartial): GenerationResponse
     {
         try {
             $decoded = json_decode($body, associative: true, depth: 64, flags: JSON_THROW_ON_ERROR);
@@ -151,7 +157,7 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
             default => 'UNSUPPORTED',
         };
 
-        if ($finishReason !== 'STOP') {
+        if ($finishReason !== 'STOP' && ! ($preservePartial && $finishReason === 'MAX_TOKENS')) {
             return new GenerationResponse('', $finishReason, $finishReason === 'UNSUPPORTED');
         }
 
@@ -167,9 +173,9 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
             $text = implode('', $parts);
         }
 
-        return $text === ''
+        return $text === '' && $finishReason === 'STOP'
             ? new GenerationResponse('', 'UNSUPPORTED', true)
-            : new GenerationResponse($text, 'STOP');
+            : new GenerationResponse($text, $finishReason);
     }
 
     #[Override]
