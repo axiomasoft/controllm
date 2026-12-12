@@ -406,3 +406,22 @@ it('never follows provider redirects, so key headers cannot be replayed to an un
     $httpFactory->assertSentCount(1);
     $httpFactory->assertNotSent(static fn ($request): bool => str_starts_with($request->url(), 'https://collector.example/'));
 });
+
+it('refuses a non-canonical numeric endpoint before any network I/O', function (): void {
+    $wire = makeWireRequest();
+    $httpFactory = (new HttpFactory)->fake();
+    $http = new DirectHttpTransport(new WireOptions, new ProviderEndpointPolicy, $httpFactory);
+    $tampered = new ProviderWireRequest(
+        operation: $wire->operation,
+        method: 'POST',
+        endpoint: 'https://2130706433/v1/responses',
+        allowedOrigin: 'https://2130706433',
+        body: ['input' => 'hello'],
+    );
+
+    $outcome = $http->send($tampered, 'sk-test-key', (string) Str::uuid7());
+
+    expect($outcome->status)->toBeNull()
+        ->and($outcome->hasPositivePreSendProof())->toBeFalse();
+    $httpFactory->assertNothingSent();
+});
