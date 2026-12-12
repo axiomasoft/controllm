@@ -43,7 +43,7 @@ final class ProviderFailureFacts
         $code = self::machineCode($error['status'] ?? $error['code'] ?? null);
         $type = self::machineCode($error['type'] ?? null);
         $normalized = strtolower(str_replace('-', '_', $code ?? $type ?? ''));
-        $facts = ['failure_code' => preg_match('/^[a-z][a-z0-9_.]{0,63}$/D', $normalized) ? $normalized : 'http_'.$status];
+        $facts = ['failure_code' => preg_match('/^[a-z][a-z0-9_.]{0,63}$/D', $normalized) === 1 ? $normalized : 'http_'.$status];
         if ($code !== null) {
             $facts['provider_code'] = $code;
         }
@@ -60,6 +60,6 @@ final class ProviderFailureFacts
             return (string) $value;
         }
 
-        return is_string($value) && preg_match('/^(?!sk-|AIza)[a-zA-Z0-9_.-]{1,64}$/D', $value) ? $value : null;
+        return is_string($value) && preg_match('/^(?!sk-|AIza)[a-zA-Z0-9_.-]{1,64}$/D', $value) === 1 ? $value : null;
     }
 }
