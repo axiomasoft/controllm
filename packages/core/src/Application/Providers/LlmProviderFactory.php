@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace ControLlm\Application\Providers;
 
-use ControLlm\Configuration\AgentHubOptions;
 use ControLlm\Domain\Dto\Routing\ResolvedExecutionTarget;
 use ControLlm\Errors\OperationDenied;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
@@ -24,7 +23,7 @@ final readonly class LlmProviderFactory
 
     public function __construct(
         private ProviderEndpointPolicy $endpointPolicy = new ProviderEndpointPolicy,
-        private AgentHubOptions $agentHubOptions = new AgentHubOptions,
+        private ?ProviderDriverRegistry $drivers = null,
     ) {}
 
     public function resolveOrigin(ResolvedExecutionTarget $target, ?LlmAccount $account = null): string
@@ -33,16 +32,15 @@ final readonly class LlmProviderFactory
         $providerModel = $resolvedAccount->provider;
         $provider = $providerModel->code;
 
-        if ($provider === 'agenthub' || $resolvedAccount->execution_via === 'agenthub') {
-            $baseUrl = $this->agentHubOptions->baseUrl;
-            if (! is_string($baseUrl) || trim($baseUrl) === '') {
-                throw new OperationDenied('agenthub_base_url_missing');
+        $externalDriver = $this->drivers?->findExternalDriver($provider);
+        if ($externalDriver !== null) {
+            $driverOrigin = $externalDriver->resolveOrigin($target, $resolvedAccount);
+            if (is_string($driverOrigin) && trim($driverOrigin) !== '') {
+                $origin = rtrim(trim($driverOrigin), '/');
+                $this->endpointPolicy->assertAllowed($origin);
+
+                return $origin;
             }
-
-            $origin = rtrim(trim($baseUrl), '/');
-            $this->endpointPolicy->assertAllowed($origin);
-
-            return $origin;
         }
 
         $configuredBaseUrl = $providerModel->base_url;
@@ -70,6 +68,6 @@ final readonly class LlmProviderFactory
 
     public function isAsyncPollingProvider(string $provider): bool
     {
-        return $provider === 'agenthub';
+        return $this->drivers?->isAsyncPolling($provider) ?? false;
     }
 }

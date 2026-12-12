@@ -34,6 +34,11 @@ final class ReceiptPolicies
         $this->policies[$provider] = $policy;
     }
 
+    public function has(string $provider): bool
+    {
+        return isset($this->policies[$provider]);
+    }
+
     public function for(string $provider): ?ReceiptPolicy
     {
         return $this->policies[$provider] ?? null;

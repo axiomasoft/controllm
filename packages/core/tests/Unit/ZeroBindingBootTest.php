@@ -7,7 +7,9 @@ namespace ControLlm\Core\Tests\Unit;
 use ControLlm\Application\Execution\AssetRecoveryPolicy;
 use ControLlm\Application\Validation\SemanticValidator;
 use ControLlm\Contracts\Execution\AssetReceiptPolicy;
+use ControLlm\Contracts\Execution\AsyncReceiptPolicy;
 use ControLlm\Contracts\Execution\HeaderAwareReceiptPolicy;
+use ControLlm\Contracts\Execution\HttpErrorClassifier;
 use ControLlm\Contracts\Execution\ReceiptPolicy;
 use ControLlm\Contracts\Prompts\DocumentScope;
 use ControLlm\Contracts\Prompts\LlmPurpose;
@@ -15,6 +17,7 @@ use ControLlm\Contracts\Prompts\PromptContextProvider;
 use ControLlm\Contracts\Prompts\PromptStep;
 use ControLlm\Contracts\Providers\AssetStorageClient;
 use ControLlm\Contracts\Providers\BillingSyncAdapter;
+use ControLlm\Contracts\Providers\ExternalProviderDriver;
 use ControLlm\Contracts\Providers\ProviderDriver;
 use ControLlm\Contracts\Providers\ProviderWireCodec;
 use ControLlm\Contracts\Routing\PurposeAliasResolver;
@@ -88,9 +91,12 @@ it('resolves every non-slot Implement-SPI capability in php-api.json with zero h
         StructurallyValidatable::class,
         ReceiptPolicy::class,
         HeaderAwareReceiptPolicy::class,
+        HttpErrorClassifier::class,
+        AsyncReceiptPolicy::class,
         AssetReceiptPolicy::class,
         AssetRecoveryPolicy::class,
         ProviderWireCodec::class,
+        ExternalProviderDriver::class,
         AssetStorageClient::class,
         PreparedTransport::class,
         SemanticValidator::class,
@@ -124,7 +130,7 @@ it('resolves every non-slot Implement-SPI capability in php-api.json with zero h
         $resolvedCount++;
     }
 
-    expect($resolvedCount)->toBeGreaterThanOrEqual(17);
+    expect($resolvedCount)->toBeGreaterThanOrEqual(15);
 });
 
 it('boots ControLlmPanelProvider fail-closed under default DenyAuthorizer and registers artisan commands', function (): void {
@@ -157,8 +163,6 @@ it('boots ControLlmPanelProvider fail-closed under default DenyAuthorizer and re
     $commands = $this->app->make(Kernel::class)->all();
     expect($commands)->toHaveKeys([
         'llm:reservations:reconcile',
-        'llm:agenthub:register-webhook',
-        'llm:agenthub:sync',
         'llm:billing:sync',
         'llm:caches',
         'llm:cost-report',

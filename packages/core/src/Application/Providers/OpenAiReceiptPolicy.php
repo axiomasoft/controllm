@@ -6,6 +6,7 @@ namespace ControLlm\Application\Providers;
 
 use ControLlm\Application\Execution\AssetRecoveryPolicy;
 use ControLlm\Contracts\Execution\HeaderAwareReceiptPolicy;
+use ControLlm\Contracts\Execution\HttpErrorClassifier;
 use ControLlm\Domain\Dto\Cache\ContextCacheKey;
 use ControLlm\Domain\Dto\Cache\FileAssetKey;
 use ControLlm\Domain\Dto\Cache\ProviderFileAsset;
@@ -27,7 +28,7 @@ use Psr\Log\LoggerInterface;
  * Response assessment policy for OpenAI and OpenAI-compatible HTTP endpoints.
  */
 #[Api(since: '1.0')]
-final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderAwareReceiptPolicy
+final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderAwareReceiptPolicy, HttpErrorClassifier
 {
     public function __construct(
         private ?LoggerInterface $logger = null,

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace ControLlm\Infrastructure\AgentHub;
+namespace ControLlm\Infrastructure\Async;
 
-use ControLlm\Contracts\AgentHub\AsyncOperationWake;
+use ControLlm\Contracts\Async\AsyncOperationWake;
 use Override;
 use Packman\Attributes\Internal;
 

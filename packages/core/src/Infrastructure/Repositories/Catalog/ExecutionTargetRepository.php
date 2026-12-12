@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace ControLlm\Infrastructure\Repositories\Catalog;
 
 use ControLlm\Application\Schema\CanonicalJson;
-use ControLlm\Configuration\AgentHubOptions;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Database\SchemaTables;
-use ControLlm\Domain\Dto\AgentHub\AgentHubPricing;
 use ControLlm\Domain\Dto\Requests\FinancialAmount;
 use ControLlm\Infrastructure\Database\SqlRow;
 use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
@@ -24,7 +22,7 @@ use Packman\Attributes\Api;
 use UnexpectedValueException;
 
 /**
- * Repository for AgentHub/Direct execution targets, quota snapshots, and atomic account upserts.
+ * Repository for direct and external gateway execution targets, quota snapshots, and atomic account upserts.
  *
  * @phpstan-type QuotaWindow array{
  *     window_seconds: int,
@@ -57,13 +55,12 @@ final readonly class ExecutionTargetRepository
 
     public function __construct(
         private ControLlmOptions $options = new ControLlmOptions,
-        private AgentHubOptions $agentHubOptions = new AgentHubOptions,
     ) {}
 
     public function selectable(string $id): ExecutionTarget
     {
         $query = ExecutionTarget::on($this->options->connection)->with(['account', 'model']);
-        (new ExecutionTarget)->scopeAgentHubSelectable($query);
+        (new ExecutionTarget)->scopeRemoteSelectable($query);
         $query->getQuery()->lockForUpdate();
 
         return $query->whereKey($id)->first()
@@ -89,7 +86,7 @@ final readonly class ExecutionTargetRepository
             JOIN {$providersTable} p ON p.id = a.provider_id
             JOIN {$modelsTable} m ON m.vendor = p.code
             WHERE a.execution_via = 'direct_api'
-              AND p.transport_kind <> 'agenthub_gateway'
+              AND p.transport_kind = 'direct_api'
               AND m.is_active
               AND (CAST(? AS uuid) IS NULL OR a.id = CAST(? AS uuid))
               AND (CAST(? AS bigint) IS NULL OR m.id = CAST(? AS bigint))
@@ -116,9 +113,22 @@ final readonly class ExecutionTargetRepository
         return $rows === [] ? 0 : $db->table($targetsTable)->insertOrIgnore($rows);
     }
 
-    /** @param list<CatalogTarget> $targets */
-    public function sync(string $connection, int $revision, string $observedAt, array $targets, ?string $budgetAccount = null): void
-    {
+    /**
+     * @param  list<CatalogTarget>  $targets
+     * @param  (callable(array<string, mixed>): void)|null  $meteredPricingValidator
+     */
+    public function sync(
+        string $connection,
+        int $revision,
+        string $observedAt,
+        array $targets,
+        ?string $budgetAccount = null,
+        string $providerCode = 'external',
+        string $watermarkKey = 'remote_catalog',
+        string $cliExecutionVia = 'remote_cli',
+        string $apiExecutionVia = 'remote_api',
+        ?callable $meteredPricingValidator = null,
+    ): void {
         $db = $this->db();
         $connName = $this->options->connection;
         $targetsTable = SchemaTables::table('execution_targets', $db);
@@ -127,21 +137,37 @@ final readonly class ExecutionTargetRepository
 
         $resolvedBudget = $budgetAccount !== null && trim($budgetAccount) !== ''
             ? trim($budgetAccount)
-            : ($this->agentHubOptions->defaultClientId !== '' ? 'agenthub-default' : 'agenthub-default');
+            : $providerCode.'-default';
 
-        $db->transaction(function () use ($db, $connName, $targetsTable, $accountsTable, $quotaTable, $connection, $revision, $observedAt, $targets, $resolvedBudget): void {
-            $providerQuery = Provider::on($connName)->where('code', 'agenthub')->where('is_active', true);
+        $db->transaction(function () use (
+            $db,
+            $connName,
+            $targetsTable,
+            $accountsTable,
+            $quotaTable,
+            $connection,
+            $revision,
+            $observedAt,
+            $targets,
+            $resolvedBudget,
+            $providerCode,
+            $watermarkKey,
+            $cliExecutionVia,
+            $apiExecutionVia,
+            $meteredPricingValidator,
+        ): void {
+            $providerQuery = Provider::on($connName)->where('code', $providerCode)->where('is_active', true);
             $providerQuery->getQuery()->lockForUpdate();
             $provider = $providerQuery->sole();
             $options = $provider->connection_config ?? collect();
-            $watermarks = $options->get('agenthub_catalog', []);
+            $watermarks = $options->get($watermarkKey, []);
             if (! is_array($watermarks)) {
-                throw new UnexpectedValueException('Invalid AgentHub catalog watermarks.');
+                throw new UnexpectedValueException('Invalid external catalog watermarks.');
             }
             $previous = $watermarks[$connection] ?? null;
             if ($previous !== null) {
                 if (! is_array($previous) || ! is_int($previous['revision'] ?? null) || ! is_string($previous['observed_at'] ?? null)) {
-                    throw new UnexpectedValueException('Invalid AgentHub catalog watermark for '.$connection.'.');
+                    throw new UnexpectedValueException('Invalid external catalog watermark for '.$connection.'.');
                 }
                 if ($previous['revision'] > $revision
                     || ($previous['revision'] === $revision && new DateTimeImmutable($previous['observed_at']) > new DateTimeImmutable($observedAt))) {
@@ -199,9 +225,15 @@ final readonly class ExecutionTargetRepository
                     $observedAt,
                     $target,
                     $accountSummaries[$remoteAccountId],
+                    $cliExecutionVia,
+                    $apiExecutionVia,
                 );
                 $model = $this->resolveOrCreateModel($target, $normalizedPricing);
-                $hasValidPricing = self::hasValidTargetLaunchPricing($target['billing_mode'], $normalizedPricing ?? $model->pricing);
+                $hasValidPricing = self::hasValidTargetLaunchPricing(
+                    $target['billing_mode'],
+                    $normalizedPricing ?? $model->pricing,
+                    $meteredPricingValidator,
+                );
                 $targetLocallyEnabled = $account->locally_enabled && $model->is_active && $hasValidPricing;
                 $pairKey = $account->id.'|'.$model->id;
                 if (! $targetLocallyEnabled) {
@@ -293,7 +325,7 @@ final readonly class ExecutionTargetRepository
             }
 
             $watermarks[$connection] = ['revision' => $revision, 'observed_at' => $observedAt];
-            $provider->connection_config = $options->put('agenthub_catalog', $watermarks);
+            $provider->connection_config = $options->put($watermarkKey, $watermarks);
             $provider->save();
         });
     }
@@ -311,6 +343,8 @@ final readonly class ExecutionTargetRepository
         string $observedAt,
         array $target,
         array $summary,
+        string $cliExecutionVia = 'remote_cli',
+        string $apiExecutionVia = 'remote_api',
     ): LlmAccount {
         $db = $this->db();
         $budgetAccountsTable = SchemaTables::table('budget_accounts', $db);
@@ -321,11 +355,11 @@ final readonly class ExecutionTargetRepository
                 "INSERT INTO {$budgetAccountsTable} (account_id, currency, unknown_count_threshold, policy_actor, policy_reason)
                  VALUES (?, ?, ?, ?, ?)
                  ON CONFLICT (account_id) DO NOTHING",
-                [trim($budgetAccount), 'USD', 1, 'system:agenthub_sync', 'agenthub_catalog_sync'],
+                [trim($budgetAccount), 'USD', 1, 'system:catalog_sync', 'external_catalog_sync'],
             );
         }
 
-        $executionVia = $target['kind'] === 'cli' ? 'agenthub_cli' : 'agenthub_api';
+        $executionVia = $target['kind'] === 'cli' ? $cliExecutionVia : $apiExecutionVia;
         $rawTier = $target['billing_tier'] ?? null;
         if (is_string($rawTier) && $rawTier !== '') {
             LlmAccount::assertAllowedBillingTier($rawTier);
@@ -486,9 +520,15 @@ final readonly class ExecutionTargetRepository
         return $normalized;
     }
 
-    /** @param array<string, mixed>|null $pricing */
-    public static function hasValidTargetLaunchPricing(string $billingMode, ?array $pricing): bool
-    {
+    /**
+     * @param  array<string, mixed>|null  $pricing
+     * @param  (callable(array<string, mixed>): void)|null  $meteredPricingValidator
+     */
+    public static function hasValidTargetLaunchPricing(
+        string $billingMode,
+        ?array $pricing,
+        ?callable $meteredPricingValidator = null,
+    ): bool {
         if ($billingMode === 'subscription_quota') {
             return true;
         }
@@ -497,13 +537,17 @@ final readonly class ExecutionTargetRepository
             return false;
         }
 
-        try {
-            AgentHubPricing::metered($pricing);
+        if ($meteredPricingValidator !== null) {
+            try {
+                $meteredPricingValidator($pricing);
 
-            return true;
-        } catch (InvalidArgumentException) {
-            return false;
+                return true;
+            } catch (InvalidArgumentException) {
+                return false;
+            }
         }
+
+        return true;
     }
 
     /** @param array<string, mixed>|null $pricing */

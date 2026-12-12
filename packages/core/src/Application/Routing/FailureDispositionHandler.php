@@ -8,12 +8,11 @@ use Carbon\CarbonImmutable;
 use ControLlm\Application\Billing\AccountSpendWindowReader;
 use ControLlm\Application\Billing\BudgetGuardPolicy;
 use ControLlm\Application\Execution\ReceiptPolicies;
-use ControLlm\Application\Providers\AgentHubReceiptPolicy;
 use ControLlm\Application\Providers\GeminiAssetReceiptPolicy;
-use ControLlm\Application\Providers\OpenAiReceiptPolicy;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Contracts\Events\LlmAlertNotifier;
 use ControLlm\Contracts\Events\LlmIncidentGateway;
+use ControLlm\Contracts\Execution\HttpErrorClassifier;
 use ControLlm\Contracts\Settings\RoutingSettingsProvider;
 use ControLlm\Database\SchemaTables;
 use ControLlm\Domain\Dto\Requests\ProviderErrorClassification;
@@ -309,9 +308,7 @@ final readonly class FailureDispositionHandler
         CarbonImmutable $clock,
     ): ProviderErrorClassification {
         $policy = $this->receiptPolicies->for($providerCode);
-        if ($policy instanceof GeminiAssetReceiptPolicy
-            || $policy instanceof AgentHubReceiptPolicy
-            || $policy instanceof OpenAiReceiptPolicy) {
+        if ($policy instanceof HttpErrorClassifier) {
             return $policy->classifyHttpError($httpStatus, $body, $headers, $clock->getTimestamp());
         }
 
@@ -339,7 +336,7 @@ final readonly class FailureDispositionHandler
             if ($account->provider->driver !== $context->provider && $account->provider->code !== $context->provider) {
                 return null;
             }
-            if ($context->provider !== 'agenthub' && $account->budget_account_id !== $context->account) {
+            if ($account->execution_via === 'direct_api' && $account->budget_account_id !== $context->account) {
                 return null;
             }
 

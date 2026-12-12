@@ -893,7 +893,7 @@ final readonly class RequestRepository
             if ($account === null || $account->provider->driver !== $context->provider) {
                 throw new OperationDenied('provider_configuration_hold');
             }
-            if ($context->provider !== 'agenthub' && $account->budget_account_id !== $context->account) {
+            if ($account->execution_via === 'direct_api' && $account->budget_account_id !== $context->account) {
                 throw new OperationDenied('provider_configuration_hold');
             }
 

@@ -7,9 +7,7 @@ namespace ControLlm\Plugins;
 use ControLlm\Application\Billing\TrackingUsageSource;
 use ControLlm\Application\Routing\Policies\DefaultRetryEligibilityPolicy;
 use ControLlm\Configuration\ControLlmOptions;
-use ControLlm\Contracts\AgentHub\AgentHubCatalogTransport;
-use ControLlm\Contracts\AgentHub\AgentHubWebhookTransport;
-use ControLlm\Contracts\AgentHub\AsyncOperationWake;
+use ControLlm\Contracts\Async\AsyncOperationWake;
 use ControLlm\Contracts\Authorization\Authorizer;
 use ControLlm\Contracts\Authorization\TenantContextResolver;
 use ControLlm\Contracts\Billing\OpenAiCostsTransport;
@@ -34,7 +32,7 @@ use ControLlm\Database\ControLlmSchemaSets;
 use ControLlm\Database\PackageSchema;
 use ControLlm\Diagnostics\ControLlmDoctorCheck;
 use ControLlm\Errors\ControLlmProblemDefinitions;
-use ControLlm\Infrastructure\AgentHub\NullAsyncOperationWake;
+use ControLlm\Infrastructure\Async\NullAsyncOperationWake;
 use ControLlm\Infrastructure\Billing\NullSpendScopeResolver;
 use ControLlm\Infrastructure\Config\ConfigCredentialResolver;
 use ControLlm\Infrastructure\Config\ConfigRoutingSettingsProvider;
@@ -45,8 +43,6 @@ use ControLlm\Infrastructure\Prompts\NullReusableCorrectionProvider;
 use ControLlm\Infrastructure\Security\DefaultSecretRedactor;
 use ControLlm\Infrastructure\Security\DenyAuthorizer;
 use ControLlm\Infrastructure\Security\SingleTenantContextResolver;
-use ControLlm\Infrastructure\Transport\DirectAgentHubCatalogTransport;
-use ControLlm\Infrastructure\Transport\DirectAgentHubWebhookTransport;
 use ControLlm\Infrastructure\Transport\DirectOpenAiCostsTransport;
 use ControLlm\Infrastructure\Transport\DirectSendGate;
 use ControLlm\Panels\ControLlmPanelProvider;
@@ -91,7 +87,7 @@ final class ControLlmCorePlugin implements ExtensionPlugin, WithCapabilities, Wi
     {
         return new PluginManifest(
             id: 'axiomasoft.controllm',
-            version: '1.0.0',
+            version: '1.1.0',
             resourceRoot: dirname(__DIR__, 2),
             databases: ['pgsql'],
         );
@@ -165,8 +161,6 @@ final class ControLlmCorePlugin implements ExtensionPlugin, WithCapabilities, Wi
             PromptScopeRegistry::class => Cardinality::RequiredSingle->value,
             UsageSource::class => Cardinality::RequiredSingle->value,
             OpenAiCostsTransport::class => Cardinality::RequiredSingle->value,
-            AgentHubCatalogTransport::class => Cardinality::RequiredSingle->value,
-            AgentHubWebhookTransport::class => Cardinality::RequiredSingle->value,
         ];
     }
 
@@ -190,8 +184,6 @@ final class ControLlmCorePlugin implements ExtensionPlugin, WithCapabilities, Wi
             PromptScopeRegistry::class => ConfigPromptScopeRegistry::class,
             UsageSource::class => TrackingUsageSource::class,
             OpenAiCostsTransport::class => DirectOpenAiCostsTransport::class,
-            AgentHubCatalogTransport::class => DirectAgentHubCatalogTransport::class,
-            AgentHubWebhookTransport::class => DirectAgentHubWebhookTransport::class,
         ];
     }
 

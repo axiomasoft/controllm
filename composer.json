@@ -10,9 +10,9 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "axiomasoft/controllm-core": "1.0.x-dev",
-                    "axiomasoft/controllm-filament": "1.0.x-dev",
-                    "axiomasoft/controllm-proxyma-bridge": "1.0.x-dev"
+                    "axiomasoft/controllm-core": "1.1.x-dev",
+                    "axiomasoft/controllm-filament": "1.1.x-dev",
+                    "axiomasoft/controllm-proxyma-bridge": "1.1.x-dev"
                 }
             }
         },

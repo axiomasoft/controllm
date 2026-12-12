@@ -61,6 +61,7 @@ final readonly class ProviderWireRequest
         public ?ProviderCapabilities $capabilities = null,
         public AuthHeaderScheme $authScheme = AuthHeaderScheme::XGoogApiKey,
         WireOptions $wireOptions = new WireOptions,
+        public ?string $idempotencyHeader = null,
     ) {
         if (is_array($body) && $contentType !== 'application/json') {
             throw new InvalidArgumentException('A structured wire body requires JSON content type.');
@@ -157,11 +158,11 @@ final readonly class ProviderWireRequest
         };
 
         $idempotency = [];
-        if ($this->operation->context->provider === 'agenthub' && $this->endpoint === $this->allowedOrigin.'/v1/jobs') {
+        if ($this->idempotencyHeader !== null && $this->idempotencyHeader !== '') {
             if ($physicalCallId === null || ! Str::isUuid($physicalCallId)) {
-                throw new InvalidArgumentException('AgentHub submit requires a physical call ID.');
+                throw new InvalidArgumentException('Async job submit requires a physical call ID.');
             }
-            $idempotency['Idempotency-Key'] = $physicalCallId;
+            $idempotency[$this->idempotencyHeader] = $physicalCallId;
         }
 
         return [...$this->headers, ...$idempotency, 'Content-Type' => $this->contentType, ...$authHeader];

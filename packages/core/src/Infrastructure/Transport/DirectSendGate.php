@@ -7,6 +7,7 @@ namespace ControLlm\Infrastructure\Transport;
 use ControLlm\Application\Execution\ProviderTransportOutcome;
 use ControLlm\Application\Execution\ProviderWireRequest;
 use ControLlm\Application\Execution\SendClaimResult;
+use ControLlm\Application\Providers\ProviderDriverRegistry;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Contracts\Security\CredentialResolver;
 use ControLlm\Contracts\Transport\ProviderSendGate;
@@ -33,6 +34,7 @@ final readonly class DirectSendGate implements ProviderSendGate
         private DirectHttpTransport $http = new DirectHttpTransport,
         private ControLlmOptions $options = new ControLlmOptions,
         private int $dispatchWindowSeconds = 30,
+        private ?ProviderDriverRegistry $drivers = null,
     ) {}
 
     #[Override]
@@ -93,7 +95,7 @@ final readonly class DirectSendGate implements ProviderSendGate
             }
         }
 
-        return $provider === 'agenthub' ? 'agenthub_default' : $provider;
+        return $this->drivers?->findExternalDriver($provider)?->defaultCredentialKey() ?? $provider;
     }
 
     private static function mapDenial(string $code): ProviderSendDenial

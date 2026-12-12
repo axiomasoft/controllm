@@ -6,7 +6,6 @@ namespace ControLlm\ProxymaBridge\Tests\Unit;
 
 use ControLlm\Application\Execution\ProviderOperationPlan;
 use ControLlm\Application\Execution\ProviderWireRequest;
-use ControLlm\Configuration\AgentHubOptions;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
 use ControLlm\Domain\Dto\Requests\RequestIdentity;
@@ -18,13 +17,11 @@ use ControLlm\ProxymaBridge\Billing\ProxymaOpenAiCostsTransport;
 use ControLlm\ProxymaBridge\Plugins\ControLlmProxymaPlugin;
 use ControLlm\ProxymaBridge\Policy\ProxymaPolicyFilter;
 use ControLlm\ProxymaBridge\Proof\ProxymaDispatchProofVerifier;
-use ControLlm\ProxymaBridge\Transport\ProxymaAgentHubTransport;
 use ControLlm\ProxymaBridge\Transport\ProxymaPreparedTransport;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Str;
 use LogicException;
-use Packman\Config\Data\SecretRef;
 use Packman\Testkit\PackageTestCase;
 use Proxyma\Contracts\Admission\ClaimActivationAuthority;
 use Proxyma\Contracts\Execution\AttemptProofQueries;
@@ -416,7 +413,7 @@ it('enforces single-use, maps outcomes, and propagates provedNotSent on Dispatch
         ->and($cancelledAfterMetricsOutcome->hasPositivePreSendProof())->toBeFalse();
 });
 
-it('routes OpenAI costs and AgentHub requests through OutboundClient', function (): void {
+it('routes OpenAI costs requests through OutboundClient', function (): void {
     $client = new class implements OutboundClient
     {
         public bool $block = false;
@@ -443,16 +440,6 @@ it('routes OpenAI costs and AgentHub requests through OutboundClient', function 
     $costs = new ProxymaOpenAiCostsTransport($client);
     $res = $costs->get('https://api.openai.com', 'https://api.openai.com/v1/organization/costs', 'sk-admin', 10);
     expect($res)->toBe(['status' => 200, 'body' => '{"data":[]}']);
-
-    $options = new AgentHubOptions(
-        enabled: true,
-        baseUrl: 'https://agenthub.example.com',
-        token: new SecretRef('secret-token'),
-    );
-    $hub = new ProxymaAgentHubTransport($client, options: $options);
-    expect($hub->fetchCatalog('default'))->toBe(['data' => []])
-        ->and($hub->registerWebhook('default', 'https://app.example.test/hook', 'sec'))
-        ->toBe(['status' => 200, 'body' => '{"data":[]}']);
 
     $client->block = true;
     expect(fn () => $costs->get('https://api.openai.com', 'https://api.openai.com/v1/organization/costs', 'sk-admin', 10))

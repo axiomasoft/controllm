@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Application\Execution;
 
 use ControLlm\Configuration\ControLlmOptions;
+use ControLlm\Contracts\Execution\AsyncReceiptPolicy;
 use ControLlm\Domain\Dto\Requests\AuthorizedProviderOperation;
 use ControLlm\Domain\Dto\Requests\ProviderCall;
 use ControLlm\Domain\Dto\Requests\ProviderOperationIds;
@@ -43,8 +44,12 @@ final readonly class RequestLedger
     /** @param array<string, string|list<string>> $headers */
     public function capture(ProviderCall $call, int $status, string $body, array $headers = []): VerifiedReceipt
     {
-        if ($call->context->provider === 'agenthub' && $status === 202) {
-            throw new OperationDenied('async_ack_is_not_terminal_receipt');
+        $policies = $this->receipts->policies();
+        if ($policies->has($call->context->provider)) {
+            $policy = $policies->for($call->context->provider);
+            if ($policy instanceof AsyncReceiptPolicy && $policy->isNonTerminalAsyncStatus($status)) {
+                throw new OperationDenied('async_ack_is_not_terminal_receipt');
+            }
         }
         $receipt = $this->receipts->put($call, $status, $body, $headers);
         DB::connection($this->options->connection)->transaction(fn () => $this->requests->acceptReceiptLocked($receipt));

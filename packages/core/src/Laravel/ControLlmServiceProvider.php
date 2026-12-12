@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\Laravel;
 
-use ControLlm\Laravel\Registrars\ControLlmAgentHubRegistrar;
+use ControLlm\Laravel\Registrars\ControLlmAsyncRegistrar;
 use ControLlm\Laravel\Registrars\ControLlmCatalogRegistrar;
 use ControLlm\Laravel\Registrars\ControLlmExecutionRegistrar;
 use ControLlm\Laravel\Registrars\ControLlmRoutingRegistrar;
@@ -20,7 +20,7 @@ use Packman\Plugins\Laravel\ExtensionRegistrar;
 use Packman\Plugins\Laravel\PluginsServiceProvider;
 
 /**
- * Registers ControLlm's core plugin, catalog, execution, routing, and AgentHub registrars.
+ * Registers ControLlm's core plugin, catalog, execution, routing, and async registrars.
  */
 #[Api(since: '1.0')]
 final class ControLlmServiceProvider extends ServiceProvider
@@ -35,7 +35,7 @@ final class ControLlmServiceProvider extends ServiceProvider
         ControLlmCatalogRegistrar::class,
         ControLlmExecutionRegistrar::class,
         ControLlmRoutingRegistrar::class,
-        ControLlmAgentHubRegistrar::class,
+        ControLlmAsyncRegistrar::class,
     ];
 
     #[Override]

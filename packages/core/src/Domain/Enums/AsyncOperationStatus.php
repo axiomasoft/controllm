@@ -7,10 +7,10 @@ namespace ControLlm\Domain\Enums;
 use Packman\Attributes\Api;
 
 /**
- * State of an AgentHub async operation; stored as a `text` column validated by this PHP enum.
+ * State of an asynchronous LLM operation; stored as a `text` column validated by this PHP enum.
  *
- * `uploading` and `submitting` are local steps before the hub accepts the job; the hub
- * reports every other value itself. Terminal states never change once stored.
+ * `uploading` and `submitting` are local steps before the remote engine accepts the job; the remote
+ * engine reports every other value itself. Terminal states never change once stored.
  */
 #[Api(since: '1.0')]
 enum AsyncOperationStatus: string

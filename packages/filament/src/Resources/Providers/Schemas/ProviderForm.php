@@ -8,7 +8,6 @@ use Closure;
 use ControLlm\Infrastructure\Eloquent\Provider;
 use ControLlm\Infrastructure\Transport\ProviderEndpointPolicy;
 use Filament\Forms\Components\KeyValue;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
@@ -37,13 +36,11 @@ final class ProviderForm
                             ->required()
                             ->maxLength(64)
                             ->columnSpanFull(),
-                        Select::make('transport_kind')
+                        TextInput::make('transport_kind')
                             ->label('Transport kind')
-                            ->options([
-                                'direct_api' => 'direct_api',
-                                'agenthub_gateway' => 'agenthub_gateway',
-                            ])
+                            ->datalist(['direct_api', 'async_gateway'])
                             ->default('direct_api')
+                            ->maxLength(64)
                             ->required()
                             ->columnSpanFull(),
                         TextInput::make('base_url')

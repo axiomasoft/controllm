@@ -18,7 +18,7 @@ use Override;
 use Packman\Attributes\Api;
 
 /**
- * LLM provider account (Direct API or AgentHub CLI/API). Secrets are never stored in DB — only `credential_key`.
+ * LLM provider account (Direct API or external gateway CLI/API). Secrets are never stored in DB — only `credential_key`.
  *
  * @property string $id
  * @property int $provider_id
@@ -227,11 +227,11 @@ final class LlmAccount extends Model
     }
 
     /** @param Builder<self> $query */
-    public function scopeAgentHubSelectable(Builder $query): void
+    public function scopeRemoteSelectable(Builder $query): void
     {
         $this->scopeSelectable($query);
         $query->getQuery()
-            ->whereIn('execution_via', ['agenthub_cli', 'agenthub_api'])
+            ->where('execution_via', '<>', 'direct_api')
             ->whereRaw("remote_connection_id IS NOT NULL AND remote_connection_id <> ''")
             ->whereRaw("remote_account_id IS NOT NULL AND remote_account_id::text <> ''");
     }

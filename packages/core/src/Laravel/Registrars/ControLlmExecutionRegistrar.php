@@ -14,12 +14,8 @@ use ControLlm\Application\Execution\ReceiptStore;
 use ControLlm\Application\Execution\RequestLedger;
 use ControLlm\Application\Execution\StructuredCallExecutor;
 use ControLlm\Application\Prompts\LlmPayloadReader;
-use ControLlm\Application\Providers\AgentHubReceiptPolicy;
-use ControLlm\Application\Providers\GeminiAssetReceiptPolicy;
 use ControLlm\Application\Providers\LlmProviderFactory;
-use ControLlm\Application\Providers\OpenAiReceiptPolicy;
 use ControLlm\Application\Providers\ProviderDriverRegistry;
-use ControLlm\Configuration\AgentHubOptions;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Configuration\LocksOptions;
 use ControLlm\Configuration\ReceiptsOptions;
@@ -67,21 +63,22 @@ final class ControLlmExecutionRegistrar implements PackageRegistrar
             budgetPolicy: $app->make(BudgetGuardPolicy::class),
         ));
 
-        $app->singleton(ReceiptPolicies::class, static function (Application $app): ReceiptPolicies {
-            $logger = ControLlmCatalogRegistrar::resolveLogger($app);
-            $options = $app->make(ControLlmOptions::class);
-            $policies = new ReceiptPolicies;
-            $policies->register('openai', new OpenAiReceiptPolicy($logger));
-            $policies->register('openai_compatible', new OpenAiReceiptPolicy($logger));
-            $policies->register('gemini', new GeminiAssetReceiptPolicy($logger));
-            $policies->register('agenthub', new AgentHubReceiptPolicy(options: $options));
+        $app->singleton(ProviderDriverRegistry::class, static function (Application $app): ProviderDriverRegistry {
+            $drivers = $app->bound(Extensions::class)
+                ? $app->make(Extensions::class)->resolve(ProviderDriver::class)
+                : [];
 
-            return $policies;
+            return new ProviderDriverRegistry(
+                wireOptions: $app->make(WireOptions::class),
+                options: $app->make(ControLlmOptions::class),
+                drivers: $drivers,
+                logger: ControLlmCatalogRegistrar::resolveLogger($app),
+            );
         });
 
-        $app->singleton(ProviderCodecs::class, static fn (Application $app): ProviderCodecs => ProviderCodecs::default(
-            $app->make(WireOptions::class),
-        ));
+        $app->singleton(ReceiptPolicies::class, static fn (Application $app): ReceiptPolicies => $app->make(ProviderDriverRegistry::class)->buildPolicies());
+
+        $app->singleton(ProviderCodecs::class, static fn (Application $app): ProviderCodecs => $app->make(ProviderDriverRegistry::class)->buildCodecs());
 
         $app->bind(RequestRepository::class, static fn (Application $app): RequestRepository => new RequestRepository(
             finance: $app->make(FinancialReservationRepository::class),
@@ -124,23 +121,9 @@ final class ControLlmExecutionRegistrar implements PackageRegistrar
             options: $app->make(ControLlmOptions::class),
         ));
 
-        $app->singleton(ProviderDriverRegistry::class, static function (Application $app): ProviderDriverRegistry {
-            $drivers = $app->bound(Extensions::class)
-                ? $app->make(Extensions::class)->resolve(ProviderDriver::class)
-                : [];
-
-            return new ProviderDriverRegistry(
-                wireOptions: $app->make(WireOptions::class),
-                agentHubOptions: $app->make(AgentHubOptions::class),
-                options: $app->make(ControLlmOptions::class),
-                drivers: $drivers,
-                logger: ControLlmCatalogRegistrar::resolveLogger($app),
-            );
-        });
-
         $app->bind(LlmProviderFactory::class, static fn (Application $app): LlmProviderFactory => new LlmProviderFactory(
             endpointPolicy: $app->make(ProviderEndpointPolicy::class),
-            agentHubOptions: $app->make(AgentHubOptions::class),
+            drivers: $app->make(ProviderDriverRegistry::class),
         ));
 
         $app->bind(DirectHttpTransport::class, static fn (Application $app): DirectHttpTransport => new DirectHttpTransport(
@@ -152,6 +135,7 @@ final class ControLlmExecutionRegistrar implements PackageRegistrar
             credentials: $app->make(CredentialResolver::class),
             http: $app->make(DirectHttpTransport::class),
             options: $app->make(ControLlmOptions::class),
+            drivers: $app->make(ProviderDriverRegistry::class),
         ));
 
         $app->bind(ProviderDispatch::class, static fn (Application $app): ProviderDispatch => new ProviderDispatch(

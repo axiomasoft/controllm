@@ -4,22 +4,35 @@ declare(strict_types=1);
 
 namespace ControLlm\Core\Tests\Unit;
 
-use Carbon\CarbonImmutable;
 use ControLlm\Application\Execution\ProviderOperationPlan;
 use ControLlm\Application\Execution\ProviderTransportOutcome;
 use ControLlm\Application\Execution\ProviderWireRequest;
+use ControLlm\Application\Providers\LlmProviderFactory;
+use ControLlm\Application\Providers\ProviderDriverRegistry;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Configuration\WireOptions;
-use ControLlm\Contracts\AgentHub\AsyncOperationWake;
+use ControLlm\Contracts\Async\AsyncOperationWake;
+use ControLlm\Contracts\Execution\AsyncReceiptPolicy;
+use ControLlm\Contracts\Execution\ReceiptPolicy;
+use ControLlm\Contracts\Providers\ExternalProviderDriver;
+use ControLlm\Contracts\Providers\ProviderWireCodec;
 use ControLlm\Diagnostics\ControLlmDoctorCheck;
 use ControLlm\Domain\Dto\Execution\TransportMetrics;
+use ControLlm\Domain\Dto\Requests\GenerationResponse;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
+use ControLlm\Domain\Dto\Requests\ProviderUsage;
+use ControLlm\Domain\Dto\Requests\ReceiptAssessment;
 use ControLlm\Domain\Dto\Requests\RequestIdentity;
+use ControLlm\Domain\Dto\Requests\VerifiedReceipt;
+use ControLlm\Domain\Dto\Routing\ResolvedExecutionTarget;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Domain\Enums\ProviderTransportFailure;
+use ControLlm\Domain\Enums\ReceiptOutcome;
 use ControLlm\Errors\DispatchWindowExpiredException;
 use ControLlm\Errors\OperationDenied;
+use ControLlm\Infrastructure\Async\NullAsyncOperationWake;
+use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Time\Monotonic;
 use ControLlm\Infrastructure\Transport\DirectHttpTransport;
 use ControLlm\Infrastructure\Transport\DirectPreparedTransport;
@@ -39,8 +52,6 @@ use RuntimeException;
 
 abstract class FailClosedTransportTestCase extends PackageTestCase
 {
-    protected bool $enableWebhookRoute = false;
-
     /** @return list<class-string> */
     protected function getPackageProviders($app): array
     {
@@ -58,8 +69,6 @@ abstract class FailClosedTransportTestCase extends PackageTestCase
         parent::defineEnvironment($app);
         $app['config']->set('database.default', 'pgsql');
         $app['config']->set('controllm.connection', 'pgsql');
-        $app['config']->set('controllm.agenthub.webhook_route_enabled', $this->enableWebhookRoute);
-        $app['config']->set('controllm.agenthub.webhook_secret', 'test-webhook-secret-value');
     }
 }
 
@@ -275,45 +284,110 @@ it('fails S-6 doctor check when wire total_timeout_seconds + 30 exceeds job time
         ->toBe(['controllm.doctor.healthy']);
 });
 
-it('disables AgentHub webhook route by default (S-7 opt-in)', function (): void {
-    $this->postJson('/api/agenthub/v1/webhook', [])->assertNotFound();
-});
+it('registers neutral AsyncOperationWake default and supports ExternalProviderDriver SPI', function (): void {
+    expect($this->app->make(AsyncOperationWake::class))->toBeInstanceOf(NullAsyncOperationWake::class);
 
-it('enforces S-7 HMAC signature and ±300s timestamp skew on opt-in AgentHub webhook route', function (): void {
-    $this->enableWebhookRoute = true;
-    $this->refreshApplication();
-
-    $this->app->instance(AsyncOperationWake::class, new class implements AsyncOperationWake
+    $driver = new class implements ExternalProviderDriver
     {
-        public function wakeForPhysicalCall(string $physicalCallId): bool
+        public function key(): string
+        {
+            return 'custom_async';
+        }
+
+        public function wireCodec(): ProviderWireCodec
+        {
+            return new class implements ProviderWireCodec
+            {
+                public function compileGeneration(ProviderOperationPlan $plan, string $origin): ProviderWireRequest
+                {
+                    return new ProviderWireRequest(
+                        operation: $plan,
+                        method: 'POST',
+                        endpoint: rtrim($origin, '/').'/v1/jobs',
+                        allowedOrigin: rtrim($origin, '/'),
+                        body: ['prompt' => 'hi'],
+                        idempotencyHeader: 'Idempotency-Key',
+                    );
+                }
+
+                public function decodeGeneration(VerifiedReceipt $receipt): GenerationResponse
+                {
+                    return new GenerationResponse($receipt->body, null, null, null);
+                }
+
+                public function isUncachedGenerationBody(string $body): bool
+                {
+                    return false;
+                }
+            };
+        }
+
+        public function receiptPolicy(): ReceiptPolicy
+        {
+            return new class implements AsyncReceiptPolicy
+            {
+                public function assess(OperationPurpose $purpose, int $httpStatus, string $body): ReceiptAssessment
+                {
+                    return new ReceiptAssessment(ReceiptOutcome::Success, '0', 'custom/1', new ProviderUsage(0, 0, 0, 0, 0, false));
+                }
+
+                public function maxTerminalBodyBytes(): int
+                {
+                    return 37_748_736;
+                }
+
+                public function isNonTerminalAsyncStatus(int $httpStatus): bool
+                {
+                    return $httpStatus === 202;
+                }
+            };
+        }
+
+        public function isAsyncPolling(): bool
         {
             return true;
         }
-    });
 
-    $body = json_encode([
-        'event_id' => (string) Str::uuid7(),
-        'job_id' => (string) Str::uuid7(),
-        'status' => 'running',
-    ], JSON_THROW_ON_ERROR);
+        public function resolveOrigin(ResolvedExecutionTarget $target, ?LlmAccount $account = null): ?string
+        {
+            return 'https://async.example.test';
+        }
 
-    $staleTimestamp = CarbonImmutable::now()->getTimestamp() - 301;
-    $staleSig = hash_hmac('sha256', $staleTimestamp.'.'.$body, 'test-webhook-secret-value');
-    $this->call('POST', '/api/agenthub/v1/webhook', [], [], [], [
-        'HTTP_X_AGENTHUB_SIGNATURE_256' => "t={$staleTimestamp},v1={$staleSig}",
-        'CONTENT_TYPE' => 'application/json',
-    ], $body)->assertStatus(401);
+        public function defaultCredentialKey(): ?string
+        {
+            return 'custom_async_key';
+        }
 
-    $freshTimestamp = CarbonImmutable::now()->getTimestamp();
-    $badSig = str_repeat('0', 64);
-    $this->call('POST', '/api/agenthub/v1/webhook', [], [], [], [
-        'HTTP_X_AGENTHUB_SIGNATURE_256' => "t={$freshTimestamp},v1={$badSig}",
-        'CONTENT_TYPE' => 'application/json',
-    ], $body)->assertStatus(401);
+        public function supportsPolicyMaxOutputTokens(): bool
+        {
+            return false;
+        }
 
-    $goodSig = hash_hmac('sha256', $freshTimestamp.'.'.$body, 'test-webhook-secret-value');
-    $this->call('POST', '/api/agenthub/v1/webhook', [], [], [], [
-        'HTTP_X_AGENTHUB_SIGNATURE_256' => "t={$freshTimestamp},v1={$goodSig}",
-        'CONTENT_TYPE' => 'application/json',
-    ], $body)->assertStatus(200)->assertJson(['ignored' => true]);
+        public function buildPricingSnapshot(LlmAccount $account, array $pricingData, string $serviceTier): ?PricingSnapshot
+        {
+            return null;
+        }
+
+        public function buildPinnedContext(ResolvedExecutionTarget $resolved, int $maxOutputTokens, string $routePolicyVersion): ?PinnedLlmContext
+        {
+            return null;
+        }
+    };
+
+    $registry = new ProviderDriverRegistry(drivers: [$driver]);
+    $codecs = $registry->buildCodecs();
+    $policies = $registry->buildPolicies();
+    $factory = new LlmProviderFactory(drivers: $registry);
+
+    expect($codecs->has('custom_async'))->toBeTrue()
+        ->and($policies->has('custom_async'))->toBeTrue()
+        ->and($factory->isAsyncPollingProvider('custom_async'))->toBeTrue()
+        ->and($factory->isAsyncPollingProvider('openai'))->toBeFalse();
+
+    $callId = (string) Str::uuid7();
+    $wire = $codecs->for('custom_async')->compileGeneration(
+        makeWireRequest()->operation,
+        'https://async.example.test',
+    );
+    expect($wire->preparedHeaders('secret-token', $callId)['Idempotency-Key'])->toBe($callId);
 });

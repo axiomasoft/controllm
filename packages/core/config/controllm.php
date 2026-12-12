@@ -23,16 +23,6 @@ return [
         'allowed_private_hosts' => [],
     ],
 
-    'agenthub' => [
-        'enabled' => (bool) env('AGENTHUB_ENABLED', false),
-        'webhook_route_enabled' => (bool) env('CONTROLLM_AGENTHUB_WEBHOOK_ROUTE_ENABLED', false),
-        'webhook_secret' => env('AGENTHUB_WEBHOOK_SECRET', ''),
-        'default_preset' => 'structured-document-extractor',
-        'default_client_id' => 'controllm',
-        'base_url' => env('AGENTHUB_BASE_URL'),
-        'token' => env('AGENTHUB_CLIENT_TOKEN'),
-    ],
-
     'routing' => [
         'paid_fallback_exempt_purposes' => [],
         'max_failover_attempts' => 3,

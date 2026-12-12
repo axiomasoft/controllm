@@ -273,680 +273,6 @@
             "enum_backing": null,
             "enum_cases": []
         },
-        "ControLlm\\Application\\AgentHub\\AgentHubCatalogSynchronizer": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "transport",
-                            "type": "ControLlm\\Contracts\\AgentHub\\AgentHubCatalogTransport",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 4
-                        },
-                        {
-                            "name": "targets",
-                            "type": "ControLlm\\Infrastructure\\Repositories\\Catalog\\ExecutionTargetRepository",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 4
-                        },
-                        {
-                            "name": "validator",
-                            "type": "ControLlm\\Application\\Schema\\CanonicalSchemaValidator",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Application\\Schema\\CanonicalSchemaValidator()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "logger",
-                            "type": "?Psr\\Log\\LoggerInterface",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "sync": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'default'",
-                            "flags": 0
-                        },
-                        {
-                            "name": "budgetAccount",
-                            "type": "?string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        },
-                        {
-                            "name": "catalogPayload",
-                            "type": "?array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "int",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Application\\AgentHub\\AgentHubConnection": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__clone": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [],
-                    "return": "void",
-                    "doc": []
-                },
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 1
-                        },
-                        {
-                            "name": "baseUrl",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "token",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 4
-                        },
-                        {
-                            "name": "webhookSecret",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "''",
-                            "flags": 4
-                        },
-                        {
-                            "name": "webhooksEnabled",
-                            "type": "bool",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "false",
-                            "flags": 1
-                        },
-                        {
-                            "name": "pollIntervalSeconds",
-                            "type": "int",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "self::DEFAULT_POLL_INTERVAL_SECONDS",
-                            "flags": 1
-                        },
-                        {
-                            "name": "maxWaitSeconds",
-                            "type": "int",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "self::DEFAULT_MAX_WAIT_SECONDS",
-                            "flags": 1
-                        },
-                        {
-                            "name": "defaultPreset",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'structured-document-extractor'",
-                            "flags": 1
-                        },
-                        {
-                            "name": "defaultClientId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'controllm'",
-                            "flags": 1
-                        },
-                        {
-                            "name": "redactor",
-                            "type": "?ControLlm\\Contracts\\Security\\SecretRedactor",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "__debugInfo": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [],
-                    "return": "array",
-                    "doc": []
-                },
-                "__serialize": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [],
-                    "return": "array",
-                    "doc": []
-                },
-                "endpoint": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "path",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "string",
-                    "doc": []
-                },
-                "fromOptions": {
-                    "visibility": "public",
-                    "static": true,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "options",
-                            "type": "ControLlm\\Configuration\\AgentHubOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "routingSettings",
-                            "type": "?ControLlm\\Contracts\\Settings\\RoutingSettingsProvider",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        },
-                        {
-                            "name": "endpointPolicy",
-                            "type": "?ControLlm\\Infrastructure\\Transport\\ProviderEndpointPolicy",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        },
-                        {
-                            "name": "redactor",
-                            "type": "?ControLlm\\Contracts\\Security\\SecretRedactor",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        },
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'default'",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "self",
-                    "doc": []
-                },
-                "origin": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [],
-                    "return": "string",
-                    "doc": []
-                },
-                "redacted": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [],
-                    "return": "array",
-                    "doc": []
-                },
-                "token": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [],
-                    "return": "string",
-                    "doc": []
-                },
-                "webhookSecret": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [],
-                    "return": "string",
-                    "doc": []
-                }
-            },
-            "properties": {
-                "baseUrl": {
-                    "flags": 1,
-                    "type": "string",
-                    "readonly": true,
-                    "visibility": "public",
-                    "static": false,
-                    "default": null,
-                    "doc": [],
-                    "hooks": []
-                }
-            },
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Application\\AgentHub\\AgentHubJobClient": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "wireOptions",
-                            "type": "ControLlm\\Configuration\\WireOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\WireOptions()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "endpointPolicy",
-                            "type": "ControLlm\\Infrastructure\\Transport\\ProviderEndpointPolicy",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Infrastructure\\Transport\\ProviderEndpointPolicy()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "http",
-                            "type": "?Illuminate\\Http\\Client\\Factory",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        },
-                        {
-                            "name": "logger",
-                            "type": "?Psr\\Log\\LoggerInterface",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "catalog": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connection",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubConnection",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                },
-                "getJob": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connection",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubConnection",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "jobId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "Illuminate\\Http\\Client\\Response",
-                    "doc": []
-                },
-                "getReceipt": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connection",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubConnection",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "jobId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "Illuminate\\Http\\Client\\Response",
-                    "doc": []
-                },
-                "multipartEnvelope": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "fileBytes",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "filename",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "mimeType",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'application/pdf'",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                },
-                "registerWebhook": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connection",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubConnection",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "webhookUrl",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "secret",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                },
-                "submitJob": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connection",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubConnection",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "payload",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "Illuminate\\Http\\Client\\Response",
-                    "doc": []
-                },
-                "uploadFile": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connection",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubConnection",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "fileBytes",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "filename",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "mimeType",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'application/pdf'",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
         "ControLlm\\Application\\Billing\\AccountSpendWindowReader": {
             "kind": "class",
             "layer": "api",
@@ -3254,6 +2580,15 @@
                             "optional": true,
                             "default": "new \\ControLlm\\Configuration\\WireOptions()",
                             "flags": 0
+                        },
+                        {
+                            "name": "idempotencyHeader",
+                            "type": "?string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 1
                         }
                     ],
                     "return": null,
@@ -3492,6 +2827,26 @@
                     "return": "?ControLlm\\Contracts\\Execution\\ReceiptPolicy",
                     "doc": []
                 },
+                "has": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "provider",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "bool",
+                    "doc": []
+                },
                 "register": {
                     "visibility": "public",
                     "static": false,
@@ -3640,6 +2995,16 @@
                         }
                     ],
                     "return": "?ControLlm\\Domain\\Dto\\Requests\\VerifiedReceipt",
+                    "doc": []
+                },
+                "policies": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "ControLlm\\Application\\Execution\\ReceiptPolicies",
                     "doc": []
                 },
                 "put": {
@@ -4625,504 +3990,6 @@
             "enum_backing": null,
             "enum_cases": []
         },
-        "ControLlm\\Application\\Providers\\AgentHubReceiptPolicy": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [
-                "ControLlm\\Contracts\\Execution\\HeaderAwareReceiptPolicy"
-            ],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "thinkingIncludedLookup",
-                            "type": "?Closure",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        },
-                        {
-                            "name": "options",
-                            "type": "ControLlm\\Configuration\\ControLlmOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\ControLlmOptions()",
-                            "flags": 4
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "assess": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "purpose",
-                            "type": "ControLlm\\Domain\\Enums\\OperationPurpose",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "httpStatus",
-                            "type": "int",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "body",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "headers",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "[]",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "ControLlm\\Domain\\Dto\\Requests\\ReceiptAssessment",
-                    "doc": []
-                },
-                "assessWithHeaders": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "purpose",
-                            "type": "ControLlm\\Domain\\Enums\\OperationPurpose",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "httpStatus",
-                            "type": "int",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "body",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "headers",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "ControLlm\\Domain\\Dto\\Requests\\ReceiptAssessment",
-                    "doc": []
-                },
-                "classifyHttpError": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "httpStatus",
-                            "type": "int",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "body",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "headers",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "[]",
-                            "flags": 0
-                        },
-                        {
-                            "name": "nowTimestamp",
-                            "type": "?int",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "ControLlm\\Domain\\Dto\\Requests\\ProviderErrorClassification",
-                    "doc": []
-                },
-                "isSubmitRejection": {
-                    "visibility": "public",
-                    "static": true,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "httpStatus",
-                            "type": "int",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "body",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "bool",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Application\\Providers\\AgentHubWireCodec": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [
-                "ControLlm\\Contracts\\Providers\\ProviderWireCodec"
-            ],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "agentHubOptions",
-                            "type": "ControLlm\\Configuration\\AgentHubOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\AgentHubOptions()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "wireOptions",
-                            "type": "ControLlm\\Configuration\\WireOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\WireOptions()",
-                            "flags": 4
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "compile": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "plan",
-                            "type": "ControLlm\\Application\\Execution\\ProviderOperationPlan",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "origin",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "system",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "user",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "schema",
-                            "type": "object",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "fileId",
-                            "type": "?string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        },
-                        {
-                            "name": "extraAttachments",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "[]",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "ControLlm\\Application\\Execution\\ProviderWireRequest",
-                    "doc": []
-                },
-                "compileGeneration": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "plan",
-                            "type": "ControLlm\\Application\\Execution\\ProviderOperationPlan",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "origin",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "ControLlm\\Application\\Execution\\ProviderWireRequest",
-                    "doc": []
-                },
-                "decodeGeneration": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "receipt",
-                            "type": "ControLlm\\Domain\\Dto\\Requests\\VerifiedReceipt",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "ControLlm\\Domain\\Dto\\Requests\\GenerationResponse",
-                    "doc": []
-                },
-                "isUncachedGenerationBody": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "body",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "bool",
-                    "doc": []
-                },
-                "remoteReceipt": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "receipt",
-                            "type": "ControLlm\\Domain\\Dto\\Requests\\VerifiedReceipt",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                },
-                "requestHash": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "wire",
-                            "type": "ControLlm\\Application\\Execution\\ProviderWireRequest",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "attachments",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "string",
-                    "doc": []
-                },
-                "verifiedResult": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "response",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "job",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "expectedHash",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "?string",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
         "ControLlm\\Application\\Providers\\GeminiAssetClient": {
             "kind": "class",
             "layer": "api",
@@ -5404,7 +4271,8 @@
             "extends": [],
             "implements": [
                 "ControLlm\\Application\\Execution\\AssetRecoveryPolicy",
-                "ControLlm\\Contracts\\Execution\\HeaderAwareReceiptPolicy"
+                "ControLlm\\Contracts\\Execution\\HeaderAwareReceiptPolicy",
+                "ControLlm\\Contracts\\Execution\\HttpErrorClassifier"
             ],
             "uses": [],
             "doc": [],
@@ -6220,12 +5088,12 @@
                             "flags": 4
                         },
                         {
-                            "name": "agentHubOptions",
-                            "type": "ControLlm\\Configuration\\AgentHubOptions",
+                            "name": "drivers",
+                            "type": "?ControLlm\\Application\\Providers\\ProviderDriverRegistry",
                             "by_reference": false,
                             "variadic": false,
                             "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\AgentHubOptions()",
+                            "default": "null",
                             "flags": 4
                         }
                     ],
@@ -6567,7 +5435,8 @@
             "extends": [],
             "implements": [
                 "ControLlm\\Application\\Execution\\AssetRecoveryPolicy",
-                "ControLlm\\Contracts\\Execution\\HeaderAwareReceiptPolicy"
+                "ControLlm\\Contracts\\Execution\\HeaderAwareReceiptPolicy",
+                "ControLlm\\Contracts\\Execution\\HttpErrorClassifier"
             ],
             "uses": [],
             "doc": [],
@@ -6995,15 +5864,6 @@
                             "flags": 4
                         },
                         {
-                            "name": "agentHubOptions",
-                            "type": "ControLlm\\Configuration\\AgentHubOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\AgentHubOptions()",
-                            "flags": 4
-                        },
-                        {
                             "name": "options",
                             "type": "ControLlm\\Configuration\\ControLlmOptions",
                             "by_reference": false,
@@ -7019,7 +5879,7 @@
                             "variadic": false,
                             "optional": true,
                             "default": "[]",
-                            "flags": 4
+                            "flags": 0
                         },
                         {
                             "name": "logger",
@@ -7052,6 +5912,76 @@
                     "by_reference": false,
                     "parameters": [],
                     "return": "ControLlm\\Application\\Execution\\ReceiptPolicies",
+                    "doc": []
+                },
+                "findDriver": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "?ControLlm\\Contracts\\Providers\\ProviderDriver",
+                    "doc": []
+                },
+                "findExternalDriver": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "?ControLlm\\Contracts\\Providers\\ExternalProviderDriver",
+                    "doc": []
+                },
+                "isAsyncPolling": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "provider",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "bool",
+                    "doc": []
+                },
+                "options": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "ControLlm\\Configuration\\ControLlmOptions",
                     "doc": []
                 },
                 "registerInto": {
@@ -7595,6 +6525,15 @@
                             "optional": true,
                             "default": "null",
                             "flags": 0
+                        },
+                        {
+                            "name": "drivers",
+                            "type": "?ControLlm\\Application\\Providers\\ProviderDriverRegistry",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 4
                         }
                     ],
                     "return": null,
@@ -7966,26 +6905,8 @@
                             "flags": 0
                         },
                         {
-                            "name": "agentHubOptions",
-                            "type": "?ControLlm\\Configuration\\AgentHubOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        },
-                        {
-                            "name": "routingSettings",
-                            "type": "?ControLlm\\Contracts\\Settings\\RoutingSettingsProvider",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 0
-                        },
-                        {
-                            "name": "redactor",
-                            "type": "?ControLlm\\Contracts\\Security\\SecretRedactor",
+                            "name": "drivers",
+                            "type": "?ControLlm\\Application\\Providers\\ProviderDriverRegistry",
                             "by_reference": false,
                             "variadic": false,
                             "optional": true,
@@ -8994,129 +7915,6 @@
             "enum_backing": null,
             "enum_cases": []
         },
-        "ControLlm\\Configuration\\AgentHubOptions": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [
-                "Packman\\Config\\Contracts\\OptionsFactory"
-            ],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "enabled",
-                            "type": "bool",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "false",
-                            "flags": 1
-                        },
-                        {
-                            "name": "webhookRouteEnabled",
-                            "type": "bool",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "false",
-                            "flags": 1
-                        },
-                        {
-                            "name": "webhookSecret",
-                            "type": "Packman\\Config\\Data\\SecretRef",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\Packman\\Config\\Data\\SecretRef('')",
-                            "flags": 1
-                        },
-                        {
-                            "name": "defaultPreset",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'structured-document-extractor'",
-                            "flags": 1
-                        },
-                        {
-                            "name": "defaultClientId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'controllm'",
-                            "flags": 1
-                        },
-                        {
-                            "name": "baseUrl",
-                            "type": "?string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 1
-                        },
-                        {
-                            "name": "token",
-                            "type": "Packman\\Config\\Data\\SecretRef",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\Packman\\Config\\Data\\SecretRef('')",
-                            "flags": 1
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "fromArray": {
-                    "visibility": "public",
-                    "static": true,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "config",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "path",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'controllm.agenthub'",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "self",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
         "ControLlm\\Configuration\\BillingOptions": {
             "kind": "class",
             "layer": "api",
@@ -9259,15 +8057,6 @@
                             "variadic": false,
                             "optional": true,
                             "default": "new \\ControLlm\\Configuration\\WireOptions()",
-                            "flags": 1
-                        },
-                        {
-                            "name": "agenthub",
-                            "type": "ControLlm\\Configuration\\AgentHubOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\AgentHubOptions()",
                             "flags": 1
                         },
                         {
@@ -9744,106 +8533,10 @@
             "enum_backing": null,
             "enum_cases": []
         },
-        "ControLlm\\Contracts\\AgentHub\\AgentHubCatalogTransport": {
+        "ControLlm\\Contracts\\Async\\AsyncOperationWake": {
             "kind": "interface",
             "layer": "spi",
-            "since": "1.0",
-            "final": false,
-            "readonly": false,
-            "abstract": false,
-            "extends": [],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "fetchCatalog": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": [],
-            "spi_kind": "implement"
-        },
-        "ControLlm\\Contracts\\AgentHub\\AgentHubWebhookTransport": {
-            "kind": "interface",
-            "layer": "spi",
-            "since": "1.0",
-            "final": false,
-            "readonly": false,
-            "abstract": false,
-            "extends": [],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "registerWebhook": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "webhookUrl",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "secret",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": [],
-            "spi_kind": "implement"
-        },
-        "ControLlm\\Contracts\\AgentHub\\AsyncOperationWake": {
-            "kind": "interface",
-            "layer": "spi",
-            "since": "1.0",
+            "since": "1.1",
             "final": false,
             "readonly": false,
             "abstract": false,
@@ -10635,6 +9328,57 @@
             "enum_cases": [],
             "spi_kind": "implement"
         },
+        "ControLlm\\Contracts\\Execution\\AsyncReceiptPolicy": {
+            "kind": "interface",
+            "layer": "spi",
+            "since": "1.1",
+            "final": false,
+            "readonly": false,
+            "abstract": false,
+            "extends": [
+                "ControLlm\\Contracts\\Execution\\ReceiptPolicy"
+            ],
+            "implements": [],
+            "uses": [],
+            "doc": [],
+            "methods": {
+                "isNonTerminalAsyncStatus": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "httpStatus",
+                            "type": "int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "bool",
+                    "doc": []
+                },
+                "maxTerminalBodyBytes": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "int",
+                    "doc": []
+                }
+            },
+            "properties": {},
+            "constants": [],
+            "enum_backing": null,
+            "enum_cases": [],
+            "spi_kind": "implement"
+        },
         "ControLlm\\Contracts\\Execution\\HeaderAwareReceiptPolicy": {
             "kind": "interface",
             "layer": "spi",
@@ -10694,6 +9438,72 @@
                         }
                     ],
                     "return": "ControLlm\\Domain\\Dto\\Requests\\ReceiptAssessment",
+                    "doc": []
+                }
+            },
+            "properties": {},
+            "constants": [],
+            "enum_backing": null,
+            "enum_cases": [],
+            "spi_kind": "implement"
+        },
+        "ControLlm\\Contracts\\Execution\\HttpErrorClassifier": {
+            "kind": "interface",
+            "layer": "spi",
+            "since": "1.1",
+            "final": false,
+            "readonly": false,
+            "abstract": false,
+            "extends": [],
+            "implements": [],
+            "uses": [],
+            "doc": [],
+            "methods": {
+                "classifyHttpError": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "httpStatus",
+                            "type": "int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "body",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "headers",
+                            "type": "array",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "[]",
+                            "flags": 0
+                        },
+                        {
+                            "name": "nowUnix",
+                            "type": "?int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "ControLlm\\Domain\\Dto\\Requests\\ProviderErrorClassification",
                     "doc": []
                 }
             },
@@ -11259,6 +10069,162 @@
                         }
                     ],
                     "return": "ControLlm\\Domain\\Dto\\Billing\\BillingSyncResult",
+                    "doc": []
+                }
+            },
+            "properties": {},
+            "constants": [],
+            "enum_backing": null,
+            "enum_cases": [],
+            "spi_kind": "implement"
+        },
+        "ControLlm\\Contracts\\Providers\\ExternalProviderDriver": {
+            "kind": "interface",
+            "layer": "spi",
+            "since": "1.1",
+            "final": false,
+            "readonly": false,
+            "abstract": false,
+            "extends": [
+                "ControLlm\\Contracts\\Providers\\ProviderDriver"
+            ],
+            "implements": [],
+            "uses": [],
+            "doc": [],
+            "methods": {
+                "buildPinnedContext": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "resolved",
+                            "type": "ControLlm\\Domain\\Dto\\Routing\\ResolvedExecutionTarget",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "maxOutputTokens",
+                            "type": "int",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "routePolicyVersion",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "?ControLlm\\Domain\\Dto\\Requests\\PinnedLlmContext",
+                    "doc": []
+                },
+                "buildPricingSnapshot": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "account",
+                            "type": "ControLlm\\Infrastructure\\Eloquent\\LlmAccount",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "pricingData",
+                            "type": "array",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "serviceTier",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        }
+                    ],
+                    "return": "?ControLlm\\Domain\\Dto\\Requests\\PricingSnapshot",
+                    "doc": []
+                },
+                "defaultCredentialKey": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "?string",
+                    "doc": []
+                },
+                "isAsyncPolling": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
+                    "doc": []
+                },
+                "resolveOrigin": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [
+                        {
+                            "name": "target",
+                            "type": "ControLlm\\Domain\\Dto\\Routing\\ResolvedExecutionTarget",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": false,
+                            "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "account",
+                            "type": "?ControLlm\\Infrastructure\\Eloquent\\LlmAccount",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
+                        }
+                    ],
+                    "return": "?string",
+                    "doc": []
+                },
+                "supportsPolicyMaxOutputTokens": {
+                    "visibility": "public",
+                    "static": false,
+                    "final": false,
+                    "abstract": false,
+                    "by_reference": false,
+                    "parameters": [],
+                    "return": "bool",
                     "doc": []
                 }
             },
@@ -12242,48 +11208,10 @@
             "enum_backing": null,
             "enum_cases": []
         },
-        "ControLlm\\Domain\\Dto\\AgentHub\\AgentHubPricing": {
+        "ControLlm\\Domain\\Dto\\Async\\AsyncOperationAck": {
             "kind": "class",
             "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": false,
-            "abstract": false,
-            "extends": [],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "metered": {
-                    "visibility": "public",
-                    "static": true,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "pricing",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "ControLlm\\Domain\\Dto\\Requests\\PricingSnapshot",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Domain\\Dto\\AgentHub\\AsyncOperationAck": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
+            "since": "1.1",
             "final": true,
             "readonly": true,
             "abstract": false,
@@ -12331,201 +11259,6 @@
                         {
                             "name": "metadata",
                             "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "self",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Domain\\Dto\\AgentHub\\ExecutionTargetSnapshot": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 1
-                        },
-                        {
-                            "name": "accountId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 1
-                        },
-                        {
-                            "name": "provider",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 1
-                        },
-                        {
-                            "name": "model",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 1
-                        },
-                        {
-                            "name": "billingMode",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 1
-                        },
-                        {
-                            "name": "revision",
-                            "type": "int",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 1
-                        },
-                        {
-                            "name": "effort",
-                            "type": "?string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 1
-                        },
-                        {
-                            "name": "meteredPricing",
-                            "type": "?string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 1
-                        },
-                        {
-                            "name": "billingTier",
-                            "type": "?string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 1
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "context": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "account",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "origin",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "mode",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "contract",
-                            "type": "array",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "[]",
-                            "flags": 0
-                        }
-                    ],
-                    "return": "ControLlm\\Domain\\Dto\\Requests\\PinnedLlmContext",
-                    "doc": []
-                },
-                "select": {
-                    "visibility": "public",
-                    "static": true,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "target",
-                            "type": "ControLlm\\Infrastructure\\Eloquent\\ExecutionTarget",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "effort",
-                            "type": "?string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "attached",
-                            "type": "bool",
                             "by_reference": false,
                             "variadic": false,
                             "optional": false,
@@ -20266,7 +18999,7 @@
                     "return": "Illuminate\\Database\\Eloquent\\Relations\\BelongsTo",
                     "doc": []
                 },
-                "scopeAgentHubSelectable": {
+                "scopeRemoteSelectable": {
                     "visibility": "public",
                     "static": false,
                     "final": false,
@@ -20483,7 +19216,7 @@
                     "return": "Illuminate\\Database\\Eloquent\\Relations\\HasMany",
                     "doc": []
                 },
-                "scopeAgentHubSelectable": {
+                "scopeRemoteSelectable": {
                     "visibility": "public",
                     "static": false,
                     "final": false,
@@ -21473,7 +20206,7 @@
                         },
                         {
                             "name": "ack",
-                            "type": "?ControLlm\\Domain\\Dto\\AgentHub\\AsyncOperationAck",
+                            "type": "?ControLlm\\Domain\\Dto\\Async\\AsyncOperationAck",
                             "by_reference": false,
                             "variadic": false,
                             "optional": false,
@@ -21950,15 +20683,6 @@
                             "optional": true,
                             "default": "new \\ControLlm\\Configuration\\ControLlmOptions()",
                             "flags": 4
-                        },
-                        {
-                            "name": "agentHubOptions",
-                            "type": "ControLlm\\Configuration\\AgentHubOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\AgentHubOptions()",
-                            "flags": 4
                         }
                     ],
                     "return": null,
@@ -21987,6 +20711,15 @@
                             "variadic": false,
                             "optional": false,
                             "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "meteredPricingValidator",
+                            "type": "?callable",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
                             "flags": 0
                         }
                     ],
@@ -22133,6 +20866,51 @@
                             "optional": true,
                             "default": "null",
                             "flags": 0
+                        },
+                        {
+                            "name": "providerCode",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "'external'",
+                            "flags": 0
+                        },
+                        {
+                            "name": "watermarkKey",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "'remote_catalog'",
+                            "flags": 0
+                        },
+                        {
+                            "name": "cliExecutionVia",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "'remote_cli'",
+                            "flags": 0
+                        },
+                        {
+                            "name": "apiExecutionVia",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "'remote_api'",
+                            "flags": 0
+                        },
+                        {
+                            "name": "meteredPricingValidator",
+                            "type": "?callable",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
+                            "flags": 0
                         }
                     ],
                     "return": "void",
@@ -22197,6 +20975,24 @@
                             "variadic": false,
                             "optional": false,
                             "default": null,
+                            "flags": 0
+                        },
+                        {
+                            "name": "cliExecutionVia",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "'remote_cli'",
+                            "flags": 0
+                        },
+                        {
+                            "name": "apiExecutionVia",
+                            "type": "string",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "'remote_api'",
                             "flags": 0
                         }
                     ],
@@ -24611,216 +23407,6 @@
             "enum_backing": null,
             "enum_cases": []
         },
-        "ControLlm\\Infrastructure\\Transport\\DirectAgentHubCatalogTransport": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [
-                "ControLlm\\Contracts\\AgentHub\\AgentHubCatalogTransport"
-            ],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "client",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubJobClient",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Application\\AgentHub\\AgentHubJobClient()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "options",
-                            "type": "ControLlm\\Configuration\\AgentHubOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\AgentHubOptions()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "routingSettings",
-                            "type": "?ControLlm\\Contracts\\Settings\\RoutingSettingsProvider",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        },
-                        {
-                            "name": "endpointPolicy",
-                            "type": "?ControLlm\\Infrastructure\\Transport\\ProviderEndpointPolicy",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        },
-                        {
-                            "name": "redactor",
-                            "type": "?ControLlm\\Contracts\\Security\\SecretRedactor",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "fetchCatalog": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Infrastructure\\Transport\\DirectAgentHubWebhookTransport": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [
-                "ControLlm\\Contracts\\AgentHub\\AgentHubWebhookTransport"
-            ],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "client",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubJobClient",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Application\\AgentHub\\AgentHubJobClient()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "options",
-                            "type": "ControLlm\\Configuration\\AgentHubOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\AgentHubOptions()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "routingSettings",
-                            "type": "?ControLlm\\Contracts\\Settings\\RoutingSettingsProvider",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        },
-                        {
-                            "name": "endpointPolicy",
-                            "type": "?ControLlm\\Infrastructure\\Transport\\ProviderEndpointPolicy",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        },
-                        {
-                            "name": "redactor",
-                            "type": "?ControLlm\\Contracts\\Security\\SecretRedactor",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "registerWebhook": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "webhookUrl",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "secret",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "array",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
         "ControLlm\\Infrastructure\\Transport\\DirectHttpTransport": {
             "kind": "class",
             "layer": "api",
@@ -25210,6 +23796,15 @@
                             "variadic": false,
                             "optional": true,
                             "default": "30",
+                            "flags": 4
+                        },
+                        {
+                            "name": "drivers",
+                            "type": "?ControLlm\\Application\\Providers\\ProviderDriverRegistry",
+                            "by_reference": false,
+                            "variadic": false,
+                            "optional": true,
+                            "default": "null",
                             "flags": 4
                         }
                     ],
@@ -25638,164 +24233,6 @@
             "enum_backing": null,
             "enum_cases": []
         },
-        "ControLlm\\Laravel\\Console\\RegisterAgentHubWebhookCommand": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": false,
-            "abstract": false,
-            "extends": [
-                "Illuminate\\Console\\Command"
-            ],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "handle": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "transport",
-                            "type": "ControLlm\\Contracts\\AgentHub\\AgentHubWebhookTransport",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "options",
-                            "type": "ControLlm\\Configuration\\ControLlmOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "routingSettings",
-                            "type": "ControLlm\\Contracts\\Settings\\RoutingSettingsProvider",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "endpointPolicy",
-                            "type": "ControLlm\\Infrastructure\\Transport\\ProviderEndpointPolicy",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        },
-                        {
-                            "name": "redactor",
-                            "type": "ControLlm\\Contracts\\Security\\SecretRedactor",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "int",
-                    "doc": []
-                }
-            },
-            "properties": {
-                "description": {
-                    "flags": 2,
-                    "type": null,
-                    "readonly": false,
-                    "visibility": "protected",
-                    "static": false,
-                    "default": "'Register or synchronize the inbound AgentHub webhook endpoint'",
-                    "doc": [],
-                    "hooks": []
-                },
-                "signature": {
-                    "flags": 2,
-                    "type": null,
-                    "readonly": false,
-                    "visibility": "protected",
-                    "static": false,
-                    "default": "'llm:agenthub:register-webhook\n        {--connection=default : AgentHub connection identifier}\n        {--url= : Explicit http/https webhook callback URL}'",
-                    "doc": [],
-                    "hooks": []
-                }
-            },
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Laravel\\Console\\SyncAgentHubCatalogCommand": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": false,
-            "abstract": false,
-            "extends": [
-                "Illuminate\\Console\\Command"
-            ],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "handle": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "catalog",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubCatalogSynchronizer",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "int",
-                    "doc": []
-                }
-            },
-            "properties": {
-                "description": {
-                    "flags": 2,
-                    "type": null,
-                    "readonly": false,
-                    "visibility": "protected",
-                    "static": false,
-                    "default": "'Synchronize execution targets from the AgentHub catalog'",
-                    "doc": [],
-                    "hooks": []
-                },
-                "signature": {
-                    "flags": 2,
-                    "type": null,
-                    "readonly": false,
-                    "visibility": "protected",
-                    "static": false,
-                    "default": "'llm:agenthub:sync {connection=default : AgentHub connection identifier}'",
-                    "doc": [],
-                    "hooks": []
-                }
-            },
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
         "ControLlm\\Laravel\\Console\\SyncPromptsCommand": {
             "kind": "class",
             "layer": "api",
@@ -25976,170 +24413,10 @@
             "enum_backing": null,
             "enum_cases": []
         },
-        "ControLlm\\Laravel\\Http\\Controllers\\AgentHubWebhookController": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": true,
-            "abstract": false,
-            "extends": [],
-            "implements": [],
-            "uses": [],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "operations",
-                            "type": "ControLlm\\Infrastructure\\Repositories\\Async\\AsyncOperationRepository",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 4
-                        },
-                        {
-                            "name": "wake",
-                            "type": "ControLlm\\Contracts\\AgentHub\\AsyncOperationWake",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 4
-                        },
-                        {
-                            "name": "options",
-                            "type": "ControLlm\\Configuration\\ControLlmOptions",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "new \\ControLlm\\Configuration\\ControLlmOptions()",
-                            "flags": 4
-                        },
-                        {
-                            "name": "credentials",
-                            "type": "?ControLlm\\Contracts\\Security\\CredentialResolver",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "null",
-                            "flags": 4
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "handle": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "request",
-                            "type": "Illuminate\\Http\\Request",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "Illuminate\\Http\\JsonResponse",
-                    "doc": []
-                }
-            },
-            "properties": {},
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Laravel\\Jobs\\SyncAgentHubCatalogJob": {
-            "kind": "class",
-            "layer": "api",
-            "since": "1.0",
-            "final": true,
-            "readonly": false,
-            "abstract": false,
-            "extends": [],
-            "implements": [
-                "Illuminate\\Contracts\\Queue\\ShouldQueue"
-            ],
-            "uses": [
-                "Illuminate\\Foundation\\Bus\\Dispatchable",
-                "Illuminate\\Queue\\InteractsWithQueue",
-                "Illuminate\\Bus\\Queueable"
-            ],
-            "doc": [],
-            "methods": {
-                "__construct": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "connectionId",
-                            "type": "string",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": true,
-                            "default": "'default'",
-                            "flags": 65
-                        }
-                    ],
-                    "return": null,
-                    "doc": []
-                },
-                "handle": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "synchronizer",
-                            "type": "ControLlm\\Application\\AgentHub\\AgentHubCatalogSynchronizer",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "void",
-                    "doc": []
-                }
-            },
-            "properties": {
-                "timeout": {
-                    "flags": 1,
-                    "type": "int",
-                    "readonly": false,
-                    "visibility": "public",
-                    "static": false,
-                    "default": "180",
-                    "doc": [],
-                    "hooks": []
-                }
-            },
-            "constants": [],
-            "enum_backing": null,
-            "enum_cases": []
-        },
-        "ControLlm\\Laravel\\Registrars\\ControLlmAgentHubRegistrar": {
+        "ControLlm\\Laravel\\Registrars\\ControLlmAsyncRegistrar": {
             "kind": "class",
             "layer": "spi",
-            "since": "1.0",
+            "since": "1.1",
             "final": true,
             "readonly": false,
             "abstract": false,
@@ -26147,29 +24424,11 @@
             "implements": [
                 "Packman\\Foundation\\Contracts\\PackageRegistrar"
             ],
-            "uses": [],
+            "uses": [
+                "Packman\\Foundation\\Concerns\\RegistersNothingOnBoot"
+            ],
             "doc": [],
             "methods": {
-                "boot": {
-                    "visibility": "public",
-                    "static": false,
-                    "final": false,
-                    "abstract": false,
-                    "by_reference": false,
-                    "parameters": [
-                        {
-                            "name": "app",
-                            "type": "Illuminate\\Contracts\\Foundation\\Application",
-                            "by_reference": false,
-                            "variadic": false,
-                            "optional": false,
-                            "default": null,
-                            "flags": 0
-                        }
-                    ],
-                    "return": "void",
-                    "doc": []
-                },
                 "register": {
                     "visibility": "public",
                     "static": false,

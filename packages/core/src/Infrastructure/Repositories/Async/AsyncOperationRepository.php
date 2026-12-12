@@ -7,7 +7,7 @@ namespace ControLlm\Infrastructure\Repositories\Async;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Contracts\Settings\RoutingSettingsProvider;
 use ControLlm\Database\SchemaTables;
-use ControLlm\Domain\Dto\AgentHub\AsyncOperationAck;
+use ControLlm\Domain\Dto\Async\AsyncOperationAck;
 use ControLlm\Domain\Enums\AsyncOperationStatus;
 use ControLlm\Infrastructure\Config\ConfigRoutingSettingsProvider;
 use ControLlm\Infrastructure\Repositories\Request\ProviderRow;
@@ -48,7 +48,7 @@ final readonly class AsyncOperationRepository
         $row = $this->get($physical);
         if ($row === null || $row->string('connection_id') !== $connection || $row->string('request_hash') !== $hash
             || $row->nullableString('remote_file_id') !== $file) {
-            throw new LogicException('Immutable AgentHub operation binding drift.');
+            throw new LogicException('Immutable async operation binding drift.');
         }
     }
 
@@ -160,7 +160,7 @@ final readonly class AsyncOperationRepository
     }
 
     /**
-     * Records an inbound AgentHub webhook inside the caller's transaction, enforcing idempotent
+     * Records an inbound async webhook inside the caller's transaction, enforcing idempotent
      * event deduplication and terminal status immutability.
      *
      * @return array{outcome: 'ignored'|'duplicate'|'buffered'|'updated', physical_call_id: ?string}
@@ -252,7 +252,7 @@ final readonly class AsyncOperationRepository
         try {
             $provider = $this->routingSettings ?? new ConfigRoutingSettingsProvider($this->options);
 
-            return max(1, $provider->routing()['agenthub_recovery_max_hours']);
+            return max(1, $provider->routing()['async_recovery_max_hours']);
         } catch (Throwable) {
             return 24;
         }
@@ -429,7 +429,7 @@ final readonly class AsyncOperationRepository
 
     private function pendingWebhookCacheKey(string $connectionId, string $remoteJobId): string
     {
-        return 'agenthub:pending_webhook:'.sha1($connectionId."\0".$remoteJobId);
+        return 'controllm:pending_webhook:'.sha1($connectionId."\0".$remoteJobId);
     }
 
     private function pendingWebhookLockKey(string $connectionId, string $remoteJobId): string

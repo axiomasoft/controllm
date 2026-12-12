@@ -87,7 +87,7 @@ CREATE INDEX {$pv}routing_policies_lookup_idx
 CREATE TABLE {$asyncOps} (
     physical_call_id uuid PRIMARY KEY REFERENCES {$calls}(physical_call_id) ON DELETE RESTRICT,
     connection_id text NOT NULL,
-    operation_kind text NOT NULL DEFAULT 'agenthub_job',
+    operation_kind text NOT NULL DEFAULT 'async_job',
     idempotency_key text NOT NULL UNIQUE,
     request_sha256 bytea NOT NULL CHECK (octet_length(request_sha256) = 32),
     remote_file_id uuid NULL,

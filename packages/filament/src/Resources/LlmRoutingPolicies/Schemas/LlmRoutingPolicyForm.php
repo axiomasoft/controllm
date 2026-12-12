@@ -27,14 +27,14 @@ use Packman\Attributes\Api;
 final class LlmRoutingPolicyForm
 {
     public const array EXECUTION_VIA = [
-        'agenthub_cli' => 'AgentHub CLI (subscription)',
-        'agenthub_api' => 'AgentHub API',
         'direct_api' => 'Direct API',
+        'remote_cli' => 'External CLI (subscription)',
+        'remote_api' => 'External Gateway API',
     ];
 
     public const array INPUT_MODES = [
         'windowed_structured' => 'Windowed structured',
-        'attached_document_dialogue' => 'Attached document (AgentHub)',
+        'attached_document_dialogue' => 'Attached document (async)',
         'whole_pdf_interactions' => 'Whole PDF (Interactions / Files)',
         'hybrid_mapper' => 'Hybrid mapper',
     ];
@@ -143,10 +143,11 @@ final class LlmRoutingPolicyForm
                             ->searchable()
                             ->live()
                             ->required(),
-                        Select::make('preferred_execution_via')
+                        TextInput::make('preferred_execution_via')
                             ->label('Preferred channel')
-                            ->options(self::EXECUTION_VIA)
+                            ->datalist(array_keys(self::EXECUTION_VIA))
                             ->placeholder('Any available channel')
+                            ->maxLength(64)
                             ->nullable(),
                         Select::make('pinned_account_id')
                             ->label('Pinned account (optional)')

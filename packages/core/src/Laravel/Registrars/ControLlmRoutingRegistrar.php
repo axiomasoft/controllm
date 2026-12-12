@@ -7,6 +7,7 @@ namespace ControLlm\Laravel\Registrars;
 use ControLlm\Application\Billing\AccountSpendWindowReader;
 use ControLlm\Application\Billing\BudgetGuardPolicy;
 use ControLlm\Application\Execution\ReceiptPolicies;
+use ControLlm\Application\Providers\ProviderDriverRegistry;
 use ControLlm\Application\Routing\Budget\QuotaWindowCheck;
 use ControLlm\Application\Routing\Budget\SpendBudgetCheck;
 use ControLlm\Application\Routing\FailureDispositionHandler;
@@ -84,7 +85,9 @@ final class ControLlmRoutingRegistrar implements PackageRegistrar
         $app->bind(SpendBudgetCheck::class, static fn (Application $app): SpendBudgetCheck => new SpendBudgetCheck(
             $app->make(AccountSpendWindowReader::class),
         ));
-        $app->bind(PricingSnapshotFactory::class, static fn (): PricingSnapshotFactory => new PricingSnapshotFactory);
+        $app->bind(PricingSnapshotFactory::class, static fn (Application $app): PricingSnapshotFactory => new PricingSnapshotFactory(
+            drivers: $app->make(ProviderDriverRegistry::class),
+        ));
         $app->bind(FailureDispositionHandler::class, static fn (Application $app): FailureDispositionHandler => new FailureDispositionHandler(
             accounts: $app->make(LlmAccountRepository::class),
             spendReader: $app->make(AccountSpendWindowReader::class),
@@ -114,6 +117,7 @@ final class ControLlmRoutingRegistrar implements PackageRegistrar
             spendCheck: $app->make(SpendBudgetCheck::class),
             pricingFactory: $app->make(PricingSnapshotFactory::class),
             failureHandler: $app->make(FailureDispositionHandler::class),
+            drivers: $app->make(ProviderDriverRegistry::class),
         ));
     }
 

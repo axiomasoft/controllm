@@ -131,12 +131,12 @@ final class ExecutionTarget extends Model
     }
 
     /** @param Builder<self> $query */
-    public function scopeAgentHubSelectable(Builder $query): void
+    public function scopeRemoteSelectable(Builder $query): void
     {
         $this->scopeSelectable($query);
         $query->whereHas('account', static function (Builder $accountQuery): void {
             /** @var Builder<LlmAccount> $accountQuery */
-            (new LlmAccount)->scopeAgentHubSelectable($accountQuery);
+            (new LlmAccount)->scopeRemoteSelectable($accountQuery);
         });
     }
 
@@ -170,7 +170,7 @@ final class ExecutionTarget extends Model
     /** @return list<string> */
     public function effectiveAllowedEfforts(): array
     {
-        if ($this->isAgentHubTarget()) {
+        if ($this->isRemoteTarget()) {
             return $this->allowed_efforts ?? [];
         }
 
@@ -184,16 +184,18 @@ final class ExecutionTarget extends Model
 
     public function effectiveDefaultEffort(): ?string
     {
-        if ($this->isAgentHubTarget()) {
+        if ($this->isRemoteTarget()) {
             return $this->default_effort;
         }
 
         return $this->default_effort ?? $this->model?->default_effort;
     }
 
-    private function isAgentHubTarget(): bool
+    private function isRemoteTarget(): bool
     {
-        return in_array($this->account?->execution_via, ['agenthub_cli', 'agenthub_api'], true);
+        $via = $this->account?->execution_via;
+
+        return is_string($via) && $via !== '' && $via !== 'direct_api';
     }
 
     #[Override]

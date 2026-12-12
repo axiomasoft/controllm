@@ -9,13 +9,12 @@ use ControLlm\Application\Billing\AccountSpendWindowReader;
 use ControLlm\Application\Billing\BudgetGuardPolicy;
 use ControLlm\Application\Execution\ReceiptPolicies;
 use ControLlm\Application\Providers\GeminiAssetReceiptPolicy;
+use ControLlm\Application\Providers\ProviderDriverRegistry;
 use ControLlm\Application\Routing\Budget\QuotaWindowCheck;
 use ControLlm\Application\Routing\Budget\SpendBudgetCheck;
-use ControLlm\Configuration\AgentHubOptions;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Contracts\Events\LlmAlertNotifier;
 use ControLlm\Contracts\Events\LlmIncidentGateway;
-use ControLlm\Contracts\Security\SecretRedactor;
 use ControLlm\Contracts\Settings\RoutingSettingsProvider;
 use ControLlm\Database\SchemaTables;
 use ControLlm\Domain\Dto\Requests\CostMath;
@@ -78,11 +77,12 @@ final readonly class SmartTargetResolver
         ?SpendBudgetCheck $spendCheck = null,
         ?PricingSnapshotFactory $pricingFactory = null,
         ?FailureDispositionHandler $failureHandler = null,
+        private ?ProviderDriverRegistry $drivers = null,
     ) {
         $this->pipeline = $pipeline ?? new RoutingRulePipeline($this->options->routing);
         $this->quotaCheck = $quotaCheck ?? new QuotaWindowCheck;
         $this->spendCheck = $spendCheck ?? new SpendBudgetCheck($this->spendReader);
-        $this->pricingFactory = $pricingFactory ?? new PricingSnapshotFactory;
+        $this->pricingFactory = $pricingFactory ?? new PricingSnapshotFactory($this->drivers);
         $this->failureHandler = $failureHandler ?? new FailureDispositionHandler(
             accounts: $this->accounts,
             spendReader: $this->spendReader,
@@ -454,16 +454,12 @@ final readonly class SmartTargetResolver
     public static function toPinnedContext(
         ResolvedExecutionTarget $resolved,
         string $routePolicyVersion = 'smart/1',
-        ?AgentHubOptions $agentHubOptions = null,
-        ?RoutingSettingsProvider $routingSettings = null,
-        ?SecretRedactor $redactor = null,
+        ?ProviderDriverRegistry $drivers = null,
     ): PinnedLlmContext {
         return PricingSnapshotFactory::toPinnedContext(
             resolved: $resolved,
             routePolicyVersion: $routePolicyVersion,
-            agentHubOptions: $agentHubOptions,
-            routingSettings: $routingSettings,
-            redactor: $redactor,
+            drivers: $drivers,
         );
     }
 
@@ -538,7 +534,7 @@ final readonly class SmartTargetResolver
         );
         $preferSubscription = $hasNonApiCandidates
             && (($routingSettings['prefer_subscription_quota_over_api'] ?? true) === true)
-            && (($routingSettings['agenthub_enabled'] ?? true) === true);
+            && (($routingSettings['external_gateway_enabled'] ?? true) === true);
         $allowPaidFallback = (bool) ($routingSettings['allow_paid_api_fallback'] ?? true);
         $openaiMaxPromptTokens = is_int($routingSettings['openai_max_prompt_tokens'] ?? null)
             ? $routingSettings['openai_max_prompt_tokens']
@@ -573,7 +569,7 @@ final readonly class SmartTargetResolver
                 'preferred_execution_via' => $policy->preferred_execution_via ?? '',
                 'policy_priority' => $policy->priority,
                 'is_background_run' => $request->isBackgroundRun,
-                'agenthub_enabled' => (bool) ($routingSettings['agenthub_enabled'] ?? true),
+                'external_gateway_enabled' => (bool) ($routingSettings['external_gateway_enabled'] ?? true),
             ];
             if (is_int($routingSettings['gemini_whole_pdf_min_pages'] ?? null)) {
                 $baseAttributes['gemini_whole_pdf_min_pages'] = $routingSettings['gemini_whole_pdf_min_pages'];
@@ -644,7 +640,7 @@ final readonly class SmartTargetResolver
             }
 
             $subscriptionBoost = $preferSubscription
-                ? ($policy->preferred_execution_via === 'agenthub_cli' ? 0 : 1)
+                ? ($policy->preferred_execution_via !== null && $policy->preferred_execution_via !== 'direct_api' ? 0 : 1)
                 : 0;
 
             $modeBoost = 0;
@@ -665,6 +661,11 @@ final readonly class SmartTargetResolver
         }
 
         usort($entries, static function (array $left, array $right): int {
+            $highScoreCmp = intdiv($right['maxPluginScore'], 1000) <=> intdiv($left['maxPluginScore'], 1000);
+            if ($highScoreCmp !== 0) {
+                return $highScoreCmp;
+            }
+
             $subCmp = $left['subscriptionBoost'] <=> $right['subscriptionBoost'];
             if ($subCmp !== 0) {
                 return $subCmp;
@@ -851,9 +852,9 @@ final readonly class SmartTargetResolver
             return 'model_eol';
         }
 
-        $isAgentHub = in_array($account->execution_via, ['agenthub_cli', 'agenthub_api'], true);
-        if ($isAgentHub && ($routingSettings['agenthub_enabled'] ?? true) !== true) {
-            return 'agenthub_disabled';
+        $isExternalGateway = $account->execution_via !== 'direct_api';
+        if ($isExternalGateway && ($routingSettings['external_gateway_enabled'] ?? true) !== true) {
+            return 'external_gateway_disabled';
         }
 
         if (in_array($account->id, $request->excludedAccountIds, true)) {
@@ -908,8 +909,10 @@ final readonly class SmartTargetResolver
             return 'missing_supports_attachments';
         }
 
-        if ($account->provider->driver === 'agenthub' && $policy->max_output_tokens !== null) {
-            return 'max_output_tokens_unsupported_on_agenthub';
+        $externalDriver = $this->drivers?->findExternalDriver($account->provider->driver);
+        if (($externalDriver !== null && ! $externalDriver->supportsPolicyMaxOutputTokens() && $policy->max_output_tokens !== null)
+            || ($account->provider->transport_kind !== 'direct_api' && $externalDriver === null && $policy->max_output_tokens !== null)) {
+            return 'max_output_tokens_unsupported_on_provider';
         }
 
         $resolvedEffort = $this->pricingFactory->resolveAllowedEffort($model, $target, $policy, $account->provider->driver);
@@ -938,7 +941,7 @@ final readonly class SmartTargetResolver
                 resolvedEffort: $resolvedEffort,
             );
         } catch (InvalidArgumentException) {
-            return 'invalid_agenthub_pricing';
+            return 'invalid_provider_pricing';
         }
 
         $upperBoundMicros = CostMath::upperBoundMicros($pricing, $plannedCacheTtl);

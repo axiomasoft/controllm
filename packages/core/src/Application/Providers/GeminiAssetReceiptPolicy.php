@@ -6,6 +6,7 @@ namespace ControLlm\Application\Providers;
 
 use ControLlm\Application\Execution\AssetRecoveryPolicy;
 use ControLlm\Contracts\Execution\HeaderAwareReceiptPolicy;
+use ControLlm\Contracts\Execution\HttpErrorClassifier;
 use ControLlm\Domain\Dto\Cache\ContextCacheAsset;
 use ControLlm\Domain\Dto\Cache\ContextCacheKey;
 use ControLlm\Domain\Dto\Cache\FileAssetKey;
@@ -30,7 +31,7 @@ use Throwable;
  * Receipt assessment and HTTP error classification policy for Google Gemini responses and assets.
  */
 #[Api(since: '1.0')]
-final readonly class GeminiAssetReceiptPolicy implements AssetRecoveryPolicy, HeaderAwareReceiptPolicy
+final readonly class GeminiAssetReceiptPolicy implements AssetRecoveryPolicy, HeaderAwareReceiptPolicy, HttpErrorClassifier
 {
     public const string PREPAY_402_CODE = 'gemini_prepay_402';
 

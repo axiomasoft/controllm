@@ -22,7 +22,6 @@ use ControLlm\Application\Schema\JsonSchemaGenerator;
 use ControLlm\Application\Schema\OpenAiStrictSchemaCompiler;
 use ControLlm\Application\Schema\ProviderSchemaCompiler;
 use ControLlm\Application\Validation\StructuredTaskValidator;
-use ControLlm\Configuration\AgentHubOptions;
 use ControLlm\Configuration\BillingOptions;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Configuration\LocksOptions;
@@ -66,8 +65,6 @@ use ControLlm\Laravel\Console\CostReconcileCommand;
 use ControLlm\Laravel\Console\CostReportCommand;
 use ControLlm\Laravel\Console\PruneCachesCommand;
 use ControLlm\Laravel\Console\ReconcileUnknownReservationsCommand;
-use ControLlm\Laravel\Console\RegisterAgentHubWebhookCommand;
-use ControLlm\Laravel\Console\SyncAgentHubCatalogCommand;
 use ControLlm\Laravel\Console\SyncPromptsCommand;
 use ControLlm\Laravel\Console\SyncProviderBillingCommand;
 use ControLlm\Laravel\TablePrefixResolver;
@@ -99,7 +96,6 @@ final class ControLlmCatalogRegistrar implements PackageRegistrar
             ControLlmOptions::fromArray($section, 'controllm');
         });
 
-        $app->bind(AgentHubOptions::class, static fn (Application $app): AgentHubOptions => $app->make(ControLlmOptions::class)->agenthub);
         $app->bind(BillingOptions::class, static fn (Application $app): BillingOptions => $app->make(ControLlmOptions::class)->billing);
         $app->bind(LocksOptions::class, static fn (Application $app): LocksOptions => $app->make(ControLlmOptions::class)->locks);
         $app->bind(LoggingOptions::class, static fn (Application $app): LoggingOptions => $app->make(ControLlmOptions::class)->logging);
@@ -117,7 +113,6 @@ final class ControLlmCatalogRegistrar implements PackageRegistrar
         $app->bindIf(TenantContextResolver::class, SingleTenantContextResolver::class);
         $app->bindIf(SecretRedactor::class, DefaultSecretRedactor::class);
         $app->bindIf(CredentialResolver::class, static fn (Application $app): CredentialResolver => new ConfigCredentialResolver(
-            options: $app->make(ControLlmOptions::class),
             config: $app->bound(Repository::class) ? $app->make(Repository::class) : null,
         ));
         $app->bindIf(RoutingSettingsProvider::class, static fn (Application $app): RoutingSettingsProvider => new ConfigRoutingSettingsProvider(
@@ -159,7 +154,6 @@ final class ControLlmCatalogRegistrar implements PackageRegistrar
         ));
         $app->bind(ExecutionTargetRepository::class, static fn (Application $app): ExecutionTargetRepository => new ExecutionTargetRepository(
             $app->make(ControLlmOptions::class),
-            $app->make(AgentHubOptions::class),
         ));
         $app->bind(LlmCallReadRepository::class, static fn (Application $app): LlmCallReadRepository => new LlmCallReadRepository(
             $app->make(ControLlmOptions::class),
@@ -262,8 +256,6 @@ final class ControLlmCatalogRegistrar implements PackageRegistrar
         $app->make(Dispatcher::class)->listen(ArtisanStarting::class, static function (ArtisanStarting $event): void {
             $event->artisan->resolveCommands([
                 ReconcileUnknownReservationsCommand::class,
-                RegisterAgentHubWebhookCommand::class,
-                SyncAgentHubCatalogCommand::class,
                 SyncProviderBillingCommand::class,
                 PruneCachesCommand::class,
                 CostReportCommand::class,

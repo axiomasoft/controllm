@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f703cb62bb1e33cabe98f061f5c61afb",
+    "content-hash": "96888af43b7a887487ac29e892e32bb0",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -73,11 +73,11 @@
         },
         {
             "name": "axiomasoft/controllm-core",
-            "version": "1.0.x-dev",
+            "version": "1.1.x-dev",
             "dist": {
                 "type": "path",
                 "url": "packages/core",
-                "reference": "076a5fddb57dde89259727e24d02901f3554e0dd"
+                "reference": "8a4dfca88c0e8701d57f49fc5b5dee597974bb20"
             },
             "require": {
                 "axiomasoft/packman": "^0.1.2",
@@ -147,11 +147,11 @@
         },
         {
             "name": "axiomasoft/controllm-filament",
-            "version": "1.0.x-dev",
+            "version": "1.1.x-dev",
             "dist": {
                 "type": "path",
                 "url": "packages/filament",
-                "reference": "82c7e7cd242fbdcde90144f4d081707e2bac6397"
+                "reference": "958e42568bc5e25a784fe68301f57c996e387911"
             },
             "require": {
                 "axiomasoft/controllm-core": "self.version",
@@ -200,11 +200,11 @@
         },
         {
             "name": "axiomasoft/controllm-proxyma-bridge",
-            "version": "1.0.x-dev",
+            "version": "1.1.x-dev",
             "dist": {
                 "type": "path",
                 "url": "packages/proxyma-bridge",
-                "reference": "a9b887424eea7b8961fccfb16040fc8db78e1c71"
+                "reference": "6a9dd57dcfc64f992dc2ca3267444c2b50ee6842"
             },
             "require": {
                 "axiomasoft/controllm-core": "self.version",

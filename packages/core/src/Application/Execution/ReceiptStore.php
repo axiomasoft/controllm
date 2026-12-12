@@ -8,6 +8,7 @@ use Closure;
 use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Configuration\ReceiptsOptions;
+use ControLlm\Contracts\Execution\AsyncReceiptPolicy;
 use ControLlm\Domain\Dto\Requests\ProviderCall;
 use ControLlm\Domain\Dto\Requests\ReceiptAssessment;
 use ControLlm\Domain\Dto\Requests\VerifiedReceipt;
@@ -36,9 +37,9 @@ final readonly class ReceiptStore
 {
     public const int MAX_BYTES = 16_777_216;
 
-    private const int MAX_AGENTHUB_TERMINAL_BODY_BYTES = 37_748_736;
+    private const int MAX_ASYNC_TERMINAL_BODY_BYTES = 37_748_736;
 
-    public const int MAX_ENVELOPE_BYTES = self::MAX_AGENTHUB_TERMINAL_BODY_BYTES * 6;
+    public const int MAX_ENVELOPE_BYTES = self::MAX_ASYNC_TERMINAL_BODY_BYTES * 6;
 
     private const string ZSTD_MAGIC = "\x28\xb5\x2f\xfd";
 
@@ -95,7 +96,7 @@ final readonly class ReceiptStore
     public function put(ProviderCall $call, int $status, string $body, array $headers = []): VerifiedReceipt
     {
         TransactionGuard::forbidActive('Receipt object I/O', DB::connection($this->coreOptions->connection), 'Receipt object I/O is forbidden inside DB transactions.');
-        if (! $call->claimed || $status < 100 || $status > 599 || strlen($body) > self::maxBodyBytesFor($call)) {
+        if (! $call->claimed || $status < 100 || $status > 599 || strlen($body) > $this->maxBodyBytesFor($call)) {
             throw new OperationDenied('invalid_receipt_capture');
         }
 
@@ -329,11 +330,21 @@ final readonly class ReceiptStore
         return null;
     }
 
-    private static function maxBodyBytesFor(ProviderCall $call): int
+    public function policies(): ReceiptPolicies
     {
-        return $call->context->provider === 'agenthub'
-            ? self::MAX_AGENTHUB_TERMINAL_BODY_BYTES
-            : self::MAX_BYTES;
+        return $this->policies;
+    }
+
+    private function maxBodyBytesFor(ProviderCall $call): int
+    {
+        if ($this->policies->has($call->context->provider)) {
+            $policy = $this->policies->for($call->context->provider);
+            if ($policy instanceof AsyncReceiptPolicy) {
+                return $policy->maxTerminalBodyBytes();
+            }
+        }
+
+        return self::MAX_BYTES;
     }
 
     /**
@@ -351,7 +362,7 @@ final readonly class ReceiptStore
             || ! is_string($value['body'] ?? null)
             || $value['status'] < 100
             || $value['status'] > 599
-            || strlen($value['body']) > self::maxBodyBytesFor($call)
+            || strlen($value['body']) > $this->maxBodyBytesFor($call)
             || CanonicalJson::encode($value) !== $jsonBytes) {
             throw new ReceiptUnavailable('Receipt identity/codec mismatch.');
         }
@@ -408,7 +419,7 @@ final readonly class ReceiptStore
             $rawBody = $value['body'];
         }
 
-        if (strlen($rawBody) > self::maxBodyBytesFor($call) || hash('sha256', $rawBody) !== $value['raw_body_sha256']) {
+        if (strlen($rawBody) > $this->maxBodyBytesFor($call) || hash('sha256', $rawBody) !== $value['raw_body_sha256']) {
             throw new ReceiptUnavailable('Receipt body hash/size mismatch.');
         }
 

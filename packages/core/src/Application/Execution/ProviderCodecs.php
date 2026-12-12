@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace ControLlm\Application\Execution;
 
-use ControLlm\Application\Providers\AgentHubWireCodec;
 use ControLlm\Application\Providers\GeminiWireCodec;
 use ControLlm\Application\Providers\OpenAiChatCompletionsClient;
 use ControLlm\Application\Providers\OpenAiResponsesClient;
@@ -28,7 +27,6 @@ final class ProviderCodecs
     {
         $registry = new self;
         $registry->register('gemini', new GeminiWireCodec($wireOptions));
-        $registry->register('agenthub', new AgentHubWireCodec);
         $registry->register('openai', new OpenAiResponsesClient);
         $registry->register('openai_compatible', new OpenAiChatCompletionsClient);
 

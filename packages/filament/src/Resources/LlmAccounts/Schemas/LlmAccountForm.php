@@ -20,8 +20,8 @@ final class LlmAccountForm
 {
     public const array EXECUTION_VIA = [
         'direct_api' => 'Direct API',
-        'agenthub_cli' => 'AgentHub CLI (subscription)',
-        'agenthub_api' => 'AgentHub API',
+        'remote_cli' => 'External CLI (subscription)',
+        'remote_api' => 'External Gateway API',
     ];
 
     public const array BILLING_MODES = [
@@ -56,10 +56,11 @@ final class LlmAccountForm
                             ->required()
                             ->maxLength(128)
                             ->unique(ignoreRecord: true),
-                        Select::make('execution_via')
+                        TextInput::make('execution_via')
                             ->label('Execution channel')
-                            ->options(self::EXECUTION_VIA)
+                            ->datalist(array_keys(self::EXECUTION_VIA))
                             ->default('direct_api')
+                            ->maxLength(64)
                             ->required(),
                         TextInput::make('budget_account_id')
                             ->label('Budget account ID')
@@ -74,11 +75,11 @@ final class LlmAccountForm
                             ->maxLength(128)
                             ->nullable(),
                         TextInput::make('remote_connection_id')
-                            ->label('AgentHub connection_id')
+                            ->label('Remote connection_id')
                             ->maxLength(128)
                             ->nullable(),
                         TextInput::make('remote_account_id')
-                            ->label('AgentHub account_id')
+                            ->label('Remote account_id')
                             ->uuid()
                             ->nullable()
                             ->rules([
@@ -104,7 +105,7 @@ final class LlmAccountForm
                                 },
                             ]),
                         TextInput::make('remote_provider')
-                            ->label('AgentHub provider')
+                            ->label('Remote provider')
                             ->maxLength(64)
                             ->nullable(),
                     ])

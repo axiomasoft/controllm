@@ -5,14 +5,10 @@ declare(strict_types=1);
 namespace ControLlm\Application\Routing;
 
 use Carbon\CarbonImmutable;
-use ControLlm\Application\AgentHub\AgentHubConnection;
 use ControLlm\Application\Providers\GeminiGenerateContentClient;
 use ControLlm\Application\Providers\OpenAiResponsesClient;
+use ControLlm\Application\Providers\ProviderDriverRegistry;
 use ControLlm\Application\Schema\CanonicalJson;
-use ControLlm\Configuration\AgentHubOptions;
-use ControLlm\Contracts\Security\SecretRedactor;
-use ControLlm\Contracts\Settings\RoutingSettingsProvider;
-use ControLlm\Domain\Dto\AgentHub\AgentHubPricing;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
 use ControLlm\Domain\Dto\Routing\ResolvedExecutionTarget;
@@ -22,9 +18,7 @@ use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
 use ControLlm\Infrastructure\Eloquent\LlmRoutingPolicy;
-use InvalidArgumentException;
 use Packman\Attributes\Internal;
-use Throwable;
 
 /**
  * Builds immutable {@see PricingSnapshot}, allowed reasoning effort, and {@see PinnedLlmContext}
@@ -35,18 +29,23 @@ use Throwable;
 #[Internal]
 final readonly class PricingSnapshotFactory
 {
+    public function __construct(
+        private ?ProviderDriverRegistry $drivers = null,
+    ) {}
+
     /**
      * @return string|null|false false means policy/model effort rules reject this target.
      */
     public function resolveAllowedEffort(LlmModel $model, ExecutionTarget $target, LlmRoutingPolicy $policy, string $driver): string|null|false
     {
         $allowed = $target->effectiveAllowedEfforts();
-        $isValidForCandidate = static function (string $candidate) use ($model, $target, $allowed, $driver): bool {
+        $isExternal = $target->account?->execution_via !== null && $target->account->execution_via !== 'direct_api';
+        $isValidForCandidate = static function (string $candidate) use ($model, $target, $allowed, $isExternal): bool {
             if ($allowed !== [] && ! in_array($candidate, $allowed, true)) {
                 return false;
             }
 
-            if ($driver === 'agenthub') {
+            if ($isExternal) {
                 return in_array($candidate, ['low', 'medium', 'high', 'xhigh', 'max'], true);
             }
 
@@ -160,31 +159,36 @@ final readonly class PricingSnapshotFactory
             }
         }
 
-        if ($account->provider->driver === 'agenthub') {
-            $agentHubPricing = match ($account->billing_mode) {
-                'subscription_quota' => new PricingSnapshot(
-                    currency: 'USD',
-                    version: 'agenthub/1',
-                    purpose: OperationPurpose::Generate,
-                    inputMaxTokens: 0,
-                    outputMaxTokens: 0,
-                    thinkingMaxTokens: 0,
-                    thinkingIncludedInOutput: false,
-                    inputPerMillion: 0,
-                    outputPerMillion: 0,
-                    thinkingPerMillion: 0,
-                    fixedCharge: 0,
-                    cacheCreateCharge: 0,
-                    storageTokenHoursMax: 0,
-                    storagePerTokenHour: 0,
-                    boundEvidence: 'agenthub:subscription_quota:strict',
-                    validUntil: '9999-12-31T00:00:00Z',
-                ),
-                'metered_api' => AgentHubPricing::metered($pricingData),
-                default => throw new InvalidArgumentException('Unsupported AgentHub billing mode.'),
-            };
+        $externalDriver = $this->drivers?->findExternalDriver($account->provider->driver);
+        if ($externalDriver !== null) {
+            $customSnapshot = $externalDriver->buildPricingSnapshot($account, $pricingData, $serviceTier);
+            if ($customSnapshot !== null) {
+                return [$customSnapshot, 'none', $serviceTier];
+            }
+        }
 
-            return [$agentHubPricing, 'none', $serviceTier];
+        if ($account->provider->transport_kind !== 'direct_api' && $account->billing_mode === 'subscription_quota') {
+            $driverName = $account->provider->driver;
+            $subscriptionPricing = new PricingSnapshot(
+                currency: 'USD',
+                version: $driverName.'/1',
+                purpose: OperationPurpose::Generate,
+                inputMaxTokens: 0,
+                outputMaxTokens: 0,
+                thinkingMaxTokens: 0,
+                thinkingIncludedInOutput: false,
+                inputPerMillion: 0,
+                outputPerMillion: 0,
+                thinkingPerMillion: 0,
+                fixedCharge: 0,
+                cacheCreateCharge: 0,
+                storageTokenHoursMax: 0,
+                storagePerTokenHour: 0,
+                boundEvidence: $driverName.':subscription_quota:strict',
+                validUntil: '9999-12-31T00:00:00Z',
+            );
+
+            return [$subscriptionPricing, 'none', $serviceTier];
         }
 
         $maxOutputCap = $policy->max_output_tokens !== null
@@ -246,9 +250,7 @@ final readonly class PricingSnapshotFactory
     public static function toPinnedContext(
         ResolvedExecutionTarget $resolved,
         string $routePolicyVersion = 'smart/1',
-        ?AgentHubOptions $agentHubOptions = null,
-        ?RoutingSettingsProvider $routingSettings = null,
-        ?SecretRedactor $redactor = null,
+        ?ProviderDriverRegistry $drivers = null,
     ): PinnedLlmContext {
         $driver = $resolved->account->provider->driver;
         $maxOutputTokens = max(1, $resolved->pricing->outputMaxTokens);
@@ -335,28 +337,23 @@ final readonly class PricingSnapshotFactory
             );
         }
 
-        if ($driver === 'agenthub') {
+        $externalDriver = $drivers?->findExternalDriver($driver);
+        if ($externalDriver !== null) {
+            $pinned = $externalDriver->buildPinnedContext($resolved, $maxOutputTokens, $routePolicyVersion);
+            if ($pinned !== null) {
+                return $pinned;
+            }
+        }
+
+        if ($resolved->account->provider->transport_kind !== 'direct_api') {
             $connectionId = $resolved->account->remote_connection_id ?? 'default';
             $hubAccount = $resolved->account->budget_account_id;
             $hubOrigin = $resolved->account->provider->base_url ?? '';
-            if ($hubOrigin === '' && $agentHubOptions !== null) {
-                try {
-                    $configured = AgentHubConnection::fromOptions(
-                        options: $agentHubOptions,
-                        routingSettings: $routingSettings,
-                        redactor: $redactor,
-                        connectionId: $connectionId,
-                    );
-                    $hubOrigin = $configured->origin();
-                } catch (Throwable) {
-                    $hubOrigin = '';
-                }
-            }
 
             $options = [
                 'connection_id' => $connectionId,
                 'remote_account_id' => $resolved->account->remote_account_id,
-                'remote_provider' => $resolved->account->remote_provider ?? 'agenthub',
+                'remote_provider' => $resolved->account->remote_provider ?? $driver,
                 'billing_mode' => $resolved->account->billing_mode,
                 'failover_policy' => 'none',
                 'input_mode' => $resolved->inputMode,
@@ -365,7 +362,7 @@ final readonly class PricingSnapshotFactory
                 $options['origin'] = $hubOrigin;
             }
             if ($resolved->account->billing_mode === 'metered_api') {
-                $options['agenthub_pricing'] = CanonicalJson::encode($resolved->target->effectivePricing());
+                $options['external_pricing'] = CanonicalJson::encode($resolved->target->effectivePricing());
             }
 
             $thinking = $resolved->resolvedEffort !== null

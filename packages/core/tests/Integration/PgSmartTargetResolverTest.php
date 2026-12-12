@@ -15,7 +15,7 @@ use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Configuration\LocksOptions;
 use ControLlm\Configuration\RoutingOptions;
 use ControLlm\Configuration\WireOptions;
-use ControLlm\Contracts\AgentHub\AsyncOperationWake;
+use ControLlm\Contracts\Async\AsyncOperationWake;
 use ControLlm\Contracts\Events\LlmAlertNotifier;
 use ControLlm\Contracts\Execution\RetryEligibilityPolicy;
 use ControLlm\Contracts\Routing\TargetEligibilityRule;
@@ -36,6 +36,7 @@ use ControLlm\Domain\Dto\Routing\RoutingContext;
 use ControLlm\Domain\Dto\Routing\RuleVerdict;
 use ControLlm\Domain\Dto\Routing\TargetCandidate;
 use ControLlm\Domain\Dto\Routing\TargetSelectionRequest;
+use ControLlm\Domain\Enums\AsyncOperationStatus;
 use ControLlm\Domain\Enums\AuthHeaderScheme;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Domain\Enums\ReceiptOutcome;
@@ -46,15 +47,14 @@ use ControLlm\Infrastructure\Eloquent\LlmAccountQuotaSnapshot;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
 use ControLlm\Infrastructure\Eloquent\LlmRoutingPolicy;
 use ControLlm\Infrastructure\Eloquent\Provider;
+use ControLlm\Infrastructure\Repositories\Async\AsyncOperationRepository;
 use ControLlm\Infrastructure\Repositories\Catalog\ExecutionTargetRepository;
 use ControLlm\Infrastructure\Repositories\Request\FinancialReservationRepository;
 use ControLlm\Infrastructure\Transport\DirectHttpTransport;
 use ControLlm\Infrastructure\Transport\DirectSendGate;
 use ControLlm\Infrastructure\Transport\ProviderEndpointPolicy;
-use ControLlm\Laravel\Http\Controllers\AgentHubWebhookController;
 use Illuminate\Database\Connection;
 use Illuminate\Http\Client\Factory as HttpFactory;
-use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Packman\Plugins\Contracts\Contributions\Extensions;
 
@@ -772,7 +772,7 @@ it('executes I-5 resolveWithFailover excluding failed target and stopping at max
         ->and($exhausted->reason)->toBe('max_failover_hops_reached');
 })->group('pg');
 
-it('enforces S-7 AgentHub webhook HMAC verification and webhook_event_ids deduplication on PG17', function (): void {
+it('enforces async operation webhook_event_ids deduplication and AsyncOperationWake SPI on PG17', function (): void {
     $catalogAccount = seedPgOpenAiAccount($this, 'acct-pg-s7');
     $finance = $this->financeRepo();
     $requests = $this->requestRepo();
@@ -793,12 +793,12 @@ it('enforces S-7 AgentHub webhook HMAC verification and webhook_event_ids dedupl
     $eventId = (string) Str::uuid();
     $this->db->insert(
         "INSERT INTO {$this->tbl('async_operations')} (physical_call_id, connection_id, operation_kind, idempotency_key, request_sha256, remote_job_id, remote_status, deadline_at)
-         VALUES (?, 'default', 'agenthub_job', ?, decode(repeat('ab', 32), 'hex'), ?, 'running', clock_timestamp() + interval '1 hour')",
+         VALUES (?, 'default', 'async_job', ?, decode(repeat('ab', 32), 'hex'), ?, 'running', clock_timestamp() + interval '1 hour')",
         [$auth->physicalCallId, 'idem-'.$auth->physicalCallId, $jobId],
     );
 
     $wokenCalls = [];
-    $this->app->instance(AsyncOperationWake::class, new class($wokenCalls) implements AsyncOperationWake
+    $wake = new class($wokenCalls) implements AsyncOperationWake
     {
         /** @param list<string> $wokenCalls */
         public function __construct(private array &$wokenCalls) {}
@@ -809,25 +809,21 @@ it('enforces S-7 AgentHub webhook HMAC verification and webhook_event_ids dedupl
 
             return true;
         }
+    };
+
+    $ops = $this->app->make(AsyncOperationRepository::class);
+    $first = $this->db->transaction(static function () use ($ops, $wake, $jobId, $eventId): array {
+        $result = $ops->recordWebhook('default', $jobId, $eventId, AsyncOperationStatus::Completed);
+        if ($result['outcome'] === 'updated' && $result['physical_call_id'] !== null) {
+            $wake->wakeForPhysicalCall($result['physical_call_id']);
+        }
+
+        return $result;
     });
+    $second = $this->db->transaction(static fn (): array => $ops->recordWebhook('default', $jobId, $eventId, AsyncOperationStatus::Completed));
 
-    $body = json_encode([
-        'event_id' => $eventId,
-        'job_id' => $jobId,
-        'status' => 'completed',
-    ], JSON_THROW_ON_ERROR);
-    $ts = CarbonImmutable::now()->getTimestamp();
-    $sig = hash_hmac('sha256', $ts.'.'.$body, 'whsec_test_secret_12345');
-
-    $controller = $this->app->make(AgentHubWebhookController::class);
-
-    $req1 = Request::create('/api/agenthub/v1/webhook', 'POST', server: ['HTTP_X-AgentHub-Signature-256' => "t={$ts},v1={$sig}"], content: $body);
-    $resp1 = $controller->handle($req1);
-    $resp2 = $controller->handle($req1);
-
-    expect($resp1->getStatusCode())->toBe(200)
-        ->and($resp1->getData(true))->toMatchArray(['ok' => true, 'work_woken' => true])
-        ->and($resp2->getStatusCode())->toBe(200)
-        ->and($resp2->getData(true))->toBe(['duplicate' => true])
+    expect($first['outcome'])->toBe('updated')
+        ->and($first['physical_call_id'])->toBe($auth->physicalCallId)
+        ->and($second['outcome'])->toBe('duplicate')
         ->and($wokenCalls)->toBe([$auth->physicalCallId]);
 })->group('pg');
