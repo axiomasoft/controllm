@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace ControLlm\Infrastructure\Repositories\Catalog;
 
+use Carbon\CarbonImmutable;
 use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Database\SchemaTables;
+use ControLlm\Domain\Dto\Requests\CostMath;
 use ControLlm\Domain\Dto\Requests\FinancialAmount;
+use ControLlm\Infrastructure\Database\DatabaseClock;
 use ControLlm\Infrastructure\Database\SqlRow;
 use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
@@ -26,8 +29,8 @@ use UnexpectedValueException;
  *
  * @phpstan-type QuotaWindow array{
  *     window_seconds: int,
- *     used_ratio: int|float,
- *     remaining_ratio: int|float,
+ *     used_ratio?: int|float|null,
+ *     remaining_ratio?: int|float|null,
  *     resets_at?: ?string,
  *     window_state: string
  * }
@@ -175,12 +178,42 @@ final readonly class ExecutionTargetRepository
                 }
             }
 
+            $now = DatabaseClock::now($db)->utc();
             $accountIdsForConnection = LlmAccount::on($connName)
                 ->where('provider_id', $provider->id)
                 ->where('remote_connection_id', $connection)
                 ->pluck('id');
 
+            /** @var array<string, ?CarbonImmutable> $existingTargetCooldowns */
+            $existingTargetCooldowns = [];
+            /** @var array<string, ?CarbonImmutable> $existingQuotaCooldowns */
+            $existingQuotaCooldowns = [];
+
             if ($accountIdsForConnection->isNotEmpty()) {
+                $existingTargetRows = $db->table($targetsTable)
+                    ->whereIn('account_id', $accountIdsForConnection->all())
+                    ->whereNotNull('cooldown_until')
+                    ->get(['account_id', 'model_id', 'cooldown_until']);
+                foreach ($existingTargetRows as $existingRow) {
+                    if (is_string($existingRow->account_id ?? null)
+                        && is_numeric($existingRow->model_id ?? null)
+                        && is_string($existingRow->cooldown_until ?? null)) {
+                        $existingTargetCooldowns[$existingRow->account_id.'|'.(int) $existingRow->model_id] = CarbonImmutable::parse($existingRow->cooldown_until)->utc();
+                    }
+                }
+
+                $existingQuotaRows = $db->table($quotaTable)
+                    ->whereIn('account_id', $accountIdsForConnection->all())
+                    ->whereNotNull('cooldown_until')
+                    ->get(['account_id', 'quota_group', 'cooldown_until']);
+                foreach ($existingQuotaRows as $existingRow) {
+                    if (is_string($existingRow->account_id ?? null)
+                        && is_string($existingRow->quota_group ?? null)
+                        && is_string($existingRow->cooldown_until ?? null)) {
+                        $existingQuotaCooldowns[$existingRow->account_id.'|'.$existingRow->quota_group] = CarbonImmutable::parse($existingRow->cooldown_until)->utc();
+                    }
+                }
+
                 $db->table($targetsTable)
                     ->whereIn('account_id', $accountIdsForConnection->all())
                     ->update([
@@ -242,6 +275,12 @@ final readonly class ExecutionTargetRepository
                     unset($quarantinedPairs[$pairKey]);
                 }
 
+                $mergedTargetCooldown = self::mergeFutureCooldown(
+                    $existingTargetCooldowns[$pairKey] ?? null,
+                    $target['cooldown_until'],
+                    $now,
+                );
+
                 $targetRows[$pairKey] = [
                     'id' => (string) Str::uuid7(),
                     'account_id' => $account->id,
@@ -254,7 +293,7 @@ final readonly class ExecutionTargetRepository
                     'capabilities_override' => CanonicalJson::encode((object) $target['capabilities']),
                     'pricing_override' => $normalizedPricing !== null ? CanonicalJson::encode((object) $normalizedPricing) : null,
                     'availability' => $target['availability'],
-                    'cooldown_until' => $target['cooldown_until'],
+                    'cooldown_until' => $mergedTargetCooldown,
                     'priority' => $target['kind'] === 'cli' ? 10 : 60,
                     'catalog_revision' => $revision,
                     'synced_at' => $observedAt,
@@ -265,11 +304,12 @@ final readonly class ExecutionTargetRepository
 
                 $quotaSummary = $target['quota_summary'] ?? null;
                 if (is_array($quotaSummary)) {
-                    $quotaRows[$account->id.'|'.$target['quota_group']] = $this->buildQuotaSnapshotRow(
+                    $quotaKey = $account->id.'|'.$target['quota_group'];
+                    $quotaRows[$quotaKey] = $this->buildQuotaSnapshotRow(
                         $account->id,
                         $target['quota_group'],
                         $quotaSummary,
-                        $target['cooldown_until'],
+                        self::mergeFutureCooldown($existingQuotaCooldowns[$quotaKey] ?? null, $target['cooldown_until'], $now),
                         $observedAt,
                     );
                 }
@@ -372,12 +412,19 @@ final readonly class ExecutionTargetRepository
             ->first();
 
         if ($existing !== null) {
+            $now = DatabaseClock::now($db)->utc();
+            [$effectiveCooldown, $updatedSyncConfig] = self::recomputeAccountCooldown(
+                existing: $existing,
+                remoteCooldown: $summary['cooldown_until'],
+                now: $now,
+            );
             $attributes = [
                 'provider_id' => $provider->id,
                 'execution_via' => $executionVia,
                 'remote_provider' => $target['provider'],
                 'billing_mode' => $target['billing_mode'],
-                'cooldown_until' => $summary['cooldown_until'],
+                'cooldown_until' => $effectiveCooldown,
+                'billing_sync_config' => $updatedSyncConfig,
                 'is_available_remote' => true,
                 'last_synced_at' => $observedAt,
             ];
@@ -425,6 +472,13 @@ final readonly class ExecutionTargetRepository
             $locallyEnabled = false;
         }
 
+        $initialRemoteCooldown = $summary['cooldown_until'] !== null && trim($summary['cooldown_until']) !== ''
+            ? CarbonImmutable::parse($summary['cooldown_until'])->utc()->toIso8601String()
+            : null;
+        $initialSyncConfig = $initialRemoteCooldown !== null
+            ? ['cooldowns' => ['local_until' => null, 'remote_until' => $initialRemoteCooldown]]
+            : null;
+
         /** @var LlmAccount $created */
         $created = LlmAccount::on($connName)->create([
             'id' => (string) Str::uuid7(),
@@ -439,7 +493,8 @@ final readonly class ExecutionTargetRepository
             'billing_mode' => $target['billing_mode'],
             'billing_tier' => $billingTier,
             'status' => $summary['status'],
-            'cooldown_until' => $summary['cooldown_until'],
+            'cooldown_until' => $initialRemoteCooldown,
+            'billing_sync_config' => $initialSyncConfig,
             'active_inflight' => $summary['active_inflight'] ?? 0,
             'max_concurrency' => $summary['max_concurrency'] ?? 4,
             'is_available_remote' => true,
@@ -682,13 +737,29 @@ final readonly class ExecutionTargetRepository
 
         $rawState = strtolower($window['window_state']);
         $state = match ($rawState) {
-            'active', 'not_applicable', 'unknown' => $rawState,
+            'active', 'exhausted', 'not_applicable', 'unknown' => $rawState,
             default => 'unknown',
         };
 
+        $usedRatio = $window['used_ratio'] ?? null;
+        $remainingRatio = $window['remaining_ratio'] ?? null;
+        $parsedFraction = null;
+        if ((is_int($usedRatio) || is_float($usedRatio)) && is_finite((float) $usedRatio)) {
+            $parsedFraction = max(0.0, min(1.0, (float) $usedRatio));
+        } elseif ((is_int($remainingRatio) || is_float($remainingRatio)) && is_finite((float) $remainingRatio)) {
+            $remaining = max(0.0, min(1.0, (float) $remainingRatio));
+            $parsedFraction = max(0.0, min(1.0, 1.0 - $remaining));
+        }
+
         $usedFraction = null;
         if ($state === 'active') {
-            $usedFraction = max(0.0, min(1.0, (float) $window['used_ratio']));
+            if ($parsedFraction === null) {
+                $state = 'unknown';
+            } else {
+                $usedFraction = $parsedFraction;
+            }
+        } elseif ($state === 'exhausted') {
+            $usedFraction = $parsedFraction ?? 1.0;
         }
 
         return [
@@ -698,6 +769,83 @@ final readonly class ExecutionTargetRepository
         ];
     }
 
+    /**
+     * Separates local account cooldown from remote catalog-derived cooldown so a newly available
+     * model in a newer catalog revision immediately clears stale remote cooldown while preserving
+     * active local cooldowns.
+     *
+     * @return array{0: ?string, 1: array<string, mixed>|null}
+     */
+    private static function recomputeAccountCooldown(LlmAccount $existing, ?string $remoteCooldown, CarbonImmutable $now): array
+    {
+        $syncConfig = is_array($existing->billing_sync_config) ? $existing->billing_sync_config : [];
+        $cooldowns = is_array($syncConfig['cooldowns'] ?? null) ? $syncConfig['cooldowns'] : [];
+
+        $localFuture = null;
+        if (is_string($cooldowns['local_until'] ?? null) && trim($cooldowns['local_until']) !== '') {
+            $parsedLocal = CarbonImmutable::parse($cooldowns['local_until'])->utc();
+            if ($parsedLocal->gt($now)) {
+                $localFuture = $parsedLocal;
+            }
+        } elseif (! array_key_exists('cooldowns', $syncConfig)
+            && $existing->cooldown_until !== null
+            && $existing->cooldown_until->gt($now)
+            && is_string($existing->status_reason)
+            && trim($existing->status_reason) !== '') {
+            // Backward compatibility for accounts with a pre-existing local cooldown recorded before separated tracking.
+            $localFuture = $existing->cooldown_until->utc();
+        }
+
+        $remoteFuture = null;
+        if ($remoteCooldown !== null && trim($remoteCooldown) !== '') {
+            $parsedRemote = CarbonImmutable::parse($remoteCooldown)->utc();
+            if ($parsedRemote->gt($now)) {
+                $remoteFuture = $parsedRemote;
+            }
+        }
+
+        if ($localFuture === null && $remoteFuture === null) {
+            unset($syncConfig['cooldowns']);
+
+            return [null, $syncConfig === [] ? null : $syncConfig];
+        }
+
+        $syncConfig['cooldowns'] = [
+            'local_until' => $localFuture?->toIso8601String(),
+            'remote_until' => $remoteFuture?->toIso8601String(),
+        ];
+
+        $effective = match (true) {
+            $localFuture === null => $remoteFuture,
+            $remoteFuture === null => $localFuture,
+            default => $localFuture->gt($remoteFuture) ? $localFuture : $remoteFuture,
+        };
+
+        return [$effective->toIso8601String(), $syncConfig];
+    }
+
+    private static function mergeFutureCooldown(?CarbonImmutable $existingCooldown, ?string $remoteCooldown, CarbonImmutable $now): ?string
+    {
+        $existingFuture = $existingCooldown !== null && $existingCooldown->gt($now)
+            ? $existingCooldown->utc()
+            : null;
+
+        $remoteParsed = null;
+        if ($remoteCooldown !== null && trim($remoteCooldown) !== '') {
+            $remoteParsed = CarbonImmutable::parse($remoteCooldown)->utc();
+        }
+
+        if ($existingFuture === null) {
+            return $remoteCooldown;
+        }
+
+        if ($remoteParsed === null || $existingFuture->gt($remoteParsed)) {
+            return $existingFuture->toIso8601String();
+        }
+
+        return $remoteCooldown;
+    }
+
     private static function usdStringToMicros(?string $usd, bool $allowZero): ?int
     {
         if ($usd === null || trim($usd) === '') {
@@ -705,7 +853,7 @@ final readonly class ExecutionTargetRepository
         }
 
         $normalized = FinancialAmount::normalize(trim($usd));
-        $micros = (int) bcmul($normalized, '1000000', 0);
+        $micros = CostMath::usdStringToMicros($normalized);
 
         if ($micros < 0 || (! $allowZero && $micros === 0)) {
             return null;

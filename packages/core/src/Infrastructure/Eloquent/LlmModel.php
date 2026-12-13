@@ -6,6 +6,8 @@ namespace ControLlm\Infrastructure\Eloquent;
 
 use Carbon\CarbonImmutable;
 use ControLlm\Database\SchemaTables;
+use ControLlm\Domain\Dto\Requests\CostMath;
+use ControLlm\Domain\Dto\Requests\FinancialAmount;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -201,18 +203,42 @@ final class LlmModel extends Model
         return $this->pricingString('long_context_output_multiplier', '1.0');
     }
 
-    private function nullablePricingInt(string $key, ?string $fallbackKey = null): ?int
+    private function nullablePricingInt(string $key, ?string $usdFallbackKey = null): ?int
     {
-        foreach ([$key, $fallbackKey] as $candidate) {
-            if ($candidate === null) {
-                continue;
+        $value = $this->pricing[$key] ?? null;
+        if (is_int($value)) {
+            return $value;
+        }
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed !== '' && preg_match('/^-?\d+$/D', $trimmed) === 1 && is_numeric($trimmed)) {
+                if (bccomp($trimmed, (string) PHP_INT_MAX, 0) > 0 || bccomp($trimmed, (string) PHP_INT_MIN, 0) < 0) {
+                    throw new InvalidArgumentException("Pricing rate '{$key}' exceeds integer bounds.");
+                }
+
+                return (int) $trimmed;
             }
-            $value = $this->pricing[$candidate] ?? null;
-            if (is_int($value)) {
-                return $value;
-            }
-            if (is_numeric($value)) {
-                return (int) $value;
+        }
+        if (is_numeric($value)) {
+            return (int) $value;
+        }
+
+        if ($usdFallbackKey !== null) {
+            $usdValue = $this->pricing[$usdFallbackKey] ?? null;
+            if (is_int($usdValue) || (is_float($usdValue) && is_finite($usdValue) && $usdValue >= 0.0) || (is_string($usdValue) && trim($usdValue) !== '')) {
+                $raw = is_float($usdValue)
+                    ? rtrim(rtrim(sprintf('%.8F', $usdValue), '0'), '.')
+                    : trim((string) $usdValue);
+                if ($raw === '' || $raw === '-0') {
+                    $raw = '0';
+                }
+
+                $normalized = FinancialAmount::normalize($raw);
+                if (bccomp($normalized, '1000000.00000000', 8) > 0) {
+                    throw new InvalidArgumentException("Pricing rate '{$usdFallbackKey}' exceeds maximum supported microUSD bound.");
+                }
+
+                return CostMath::usdStringToMicros($normalized);
             }
         }
 
@@ -225,6 +251,17 @@ final class LlmModel extends Model
 
         if (is_int($value)) {
             return $value;
+        }
+
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed !== '' && preg_match('/^-?\d+$/D', $trimmed) === 1 && is_numeric($trimmed)) {
+                if (bccomp($trimmed, (string) PHP_INT_MAX, 0) > 0 || bccomp($trimmed, (string) PHP_INT_MIN, 0) < 0) {
+                    throw new InvalidArgumentException("Pricing rate '{$key}' exceeds integer bounds.");
+                }
+
+                return (int) $trimmed;
+            }
         }
 
         if (is_numeric($value)) {

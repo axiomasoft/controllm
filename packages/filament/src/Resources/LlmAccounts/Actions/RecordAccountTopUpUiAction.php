@@ -31,8 +31,8 @@ final class RecordAccountTopUpUiAction
             ->modalHeading('Record LLM Account Balance Top-Up')
             ->modalDescription('Atomically increments deposited credit, appends credit_top_up ledger entry, and clears balance_exhausted holds.')
             ->modalSubmitActionLabel('Record')
-            ->visible(static fn (?LlmAccount $record): bool => $record instanceof LlmAccount && LlmAccountResource::canEdit($record))
-            ->authorize(static fn (?LlmAccount $record): bool => $record instanceof LlmAccount && LlmAccountResource::canEdit($record))
+            ->visible(static fn (?LlmAccount $record): bool => $record instanceof LlmAccount && $record->billing_mode !== 'subscription_quota' && LlmAccountResource::canEdit($record))
+            ->authorize(static fn (?LlmAccount $record): bool => $record instanceof LlmAccount && $record->billing_mode !== 'subscription_quota' && LlmAccountResource::canEdit($record))
             ->schema([
                 Hidden::make('submission_id')
                     ->default(static fn (): string => (string) Str::uuid7())

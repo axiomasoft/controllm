@@ -12,6 +12,7 @@ use ControLlm\Contracts\Events\LlmAlertNotifier;
 use ControLlm\Database\SchemaTables;
 use ControLlm\Domain\Dto\Requests\CostMath;
 use ControLlm\Domain\Dto\Requests\FinancialAmount;
+use ControLlm\Errors\CurrencyConversionUnavailableException;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +75,45 @@ final readonly class RecordAccountTopUpAction
 
         /** @var array{account: LlmAccount, unpausedLabels: list<string>, groupId: ?string, duplicate: bool} $result */
         $result = $db->transaction(static function () use ($db, $connName, $actionsTable, $budgetAccountsTable, $accountId, $amountMicros, $actor, $reason, $spendReader, $normalizedSubmissionId, $actionId): array {
-            $groupId = LlmAccount::on($connName)->whereKey($accountId)->value('billing_group_id');
+            /** @var LlmAccount $targetMeta */
+            $targetMeta = LlmAccount::on($connName)->findOrFail($accountId, ['id', 'billing_group_id', 'budget_account_id', 'billing_mode']);
+            if ($targetMeta->billing_mode === 'subscription_quota') {
+                throw new InvalidArgumentException('USD top-ups are prohibited for subscription_quota accounts.');
+            }
+
+            $groupId = $targetMeta->billing_group_id;
+            /** @var list<string> $budgetAccountIds */
+            $budgetAccountIds = [];
+            if (is_string($groupId) && $groupId !== '') {
+                $groupBudgetQuery = LlmAccount::on($connName)->where('billing_group_id', $groupId);
+                $groupBudgetQuery->getQuery()->distinct()->orderBy('budget_account_id');
+                $budgetAccountIds = array_values(array_filter(
+                    $groupBudgetQuery->pluck('budget_account_id')->all(),
+                    static fn (mixed $v): bool => is_string($v) && trim($v) !== '',
+                ));
+            }
+            $primaryBudgetAccountId = trim($targetMeta->budget_account_id);
+            if ($primaryBudgetAccountId !== '' && ! in_array($primaryBudgetAccountId, $budgetAccountIds, true)) {
+                $budgetAccountIds[] = $primaryBudgetAccountId;
+            }
+            sort($budgetAccountIds, SORT_STRING);
+
+            // Canonical lock order: budget_accounts (ORDER BY account_id, currency FOR UPDATE) BEFORE accounts FOR UPDATE.
+            if ($primaryBudgetAccountId !== '') {
+                $db->insert(
+                    "INSERT INTO {$budgetAccountsTable} (account_id, currency, unknown_count_threshold, policy_actor, policy_reason)
+                     VALUES (?, 'USD', 1, ?, ?) ON CONFLICT DO NOTHING",
+                    [$primaryBudgetAccountId, $actor, $reason],
+                );
+            }
+            if ($budgetAccountIds !== []) {
+                $placeholders = implode(',', array_fill(0, count($budgetAccountIds), '?'));
+                $db->select(
+                    "SELECT account_id, currency FROM {$budgetAccountsTable} WHERE account_id IN ({$placeholders}) ORDER BY account_id, currency FOR UPDATE",
+                    $budgetAccountIds,
+                );
+            }
+
             if (is_string($groupId) && $groupId !== '') {
                 $groupQuery = LlmAccount::on($connName)->where('billing_group_id', $groupId);
                 $groupQuery->getQuery()->orderBy('id')->lockForUpdate();
@@ -93,6 +132,10 @@ final readonly class RecordAccountTopUpAction
                 /** @var LlmAccount $account */
                 $account = $singleQuery->findOrFail($accountId);
                 $lockedGroup = new Collection([$account]);
+            }
+
+            if ($account->billing_mode === 'subscription_quota') {
+                throw new InvalidArgumentException('USD top-ups are prohibited for subscription_quota accounts.');
             }
 
             if ($normalizedSubmissionId !== null) {
@@ -132,7 +175,11 @@ final readonly class RecordAccountTopUpAction
             }
 
             $account->credit_deposited_micros = (int) $newDeposited;
-            $remaining = $spendReader->accountRemainingMicros($account) ?? '0';
+            try {
+                $remaining = $spendReader->accountRemainingMicros($account) ?? '0';
+            } catch (CurrencyConversionUnavailableException) {
+                $remaining = '0';
+            }
 
             $unpausedLabels = [];
             $groupId = $account->billing_group_id;
@@ -250,11 +297,13 @@ final readonly class RecordAccountTopUpAction
             }
             $account->save();
 
-            $db->insert(
-                "INSERT INTO {$budgetAccountsTable} (account_id, currency, unknown_count_threshold, policy_actor, policy_reason)
-                 VALUES (?, ?, 1, ?, ?) ON CONFLICT DO NOTHING",
-                [$account->budget_account_id, 'USD', $actor, $reason],
-            );
+            if (trim($account->budget_account_id) !== $primaryBudgetAccountId) {
+                $db->insert(
+                    "INSERT INTO {$budgetAccountsTable} (account_id, currency, unknown_count_threshold, policy_actor, policy_reason)
+                     VALUES (?, ?, 1, ?, ?) ON CONFLICT DO NOTHING",
+                    [$account->budget_account_id, 'USD', $actor, $reason],
+                );
+            }
 
             $db->insert(
                 "INSERT INTO {$actionsTable} (id, account_id, currency, action, actor, reason, details, details_schema_version)

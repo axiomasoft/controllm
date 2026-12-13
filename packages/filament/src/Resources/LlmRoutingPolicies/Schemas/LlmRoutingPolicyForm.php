@@ -260,4 +260,33 @@ final class LlmRoutingPolicyForm
                     ->columns(2),
             ]);
     }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function sanitizePayload(array $data): array
+    {
+        $criteria = is_array($data['criteria'] ?? null) ? $data['criteria'] : [];
+
+        foreach (['min_pages', 'max_pages'] as $key) {
+            if (! array_key_exists($key, $criteria)) {
+                continue;
+            }
+            $value = $criteria[$key];
+            if ($value === null || (is_string($value) && trim($value) === '')) {
+                unset($criteria[$key]);
+            } elseif (is_numeric($value)) {
+                $criteria[$key] = (int) $value;
+            }
+        }
+
+        if (array_key_exists('requires_raw_pdf_vision', $criteria)) {
+            $criteria['requires_raw_pdf_vision'] = (bool) $criteria['requires_raw_pdf_vision'];
+        }
+
+        $data['criteria'] = $criteria;
+
+        return $data;
+    }
 }

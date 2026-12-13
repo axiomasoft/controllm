@@ -39,7 +39,8 @@ final readonly class QuotaWindowCheck
         }
 
         foreach ($snapshot->extra_windows as $extraWindow) {
-            if (($extraWindow['window_state'] ?? null) === 'exhausted') {
+            $state = $extraWindow['window_state'] ?? null;
+            if (is_string($state) && strtolower($state) === 'exhausted') {
                 return 'quota_exhausted';
             }
         }

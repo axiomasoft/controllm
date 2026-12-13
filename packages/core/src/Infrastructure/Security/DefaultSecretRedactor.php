@@ -28,8 +28,9 @@ final readonly class DefaultSecretRedactor implements SecretRedactor
         $message = preg_replace('~\b((?:Bearer|Basic)\s+)(?!\[redacted\])[A-Za-z0-9._+/=-]{8,}~i', '$1[redacted]', $message) ?? '';
         $message = preg_replace('~\b((?:Proxy-Authorization|Authorization|X-Api-Key|X-Goog-Api-Key)\s*:\s*)(?!(?:Bearer|Basic)\s+\[redacted\])[^\s&,;]+~i', '$1[redacted]', $message) ?? '';
         $message = preg_replace('~\b((?:Set-Cookie|Cookie)\s*:\s*)[^\r\n;]+(?:;\s*(?!(?:Proxy-Authorization|Authorization|X-Api-Key|X-Goog-Api-Key|Set-Cookie|Cookie)\s*:)[^\r\n;]+)*~i', '$1[redacted]', $message) ?? '';
+        $message = preg_replace('~(["\']?(?:password|passwd|secret|token|api[_-]?key|access_token|private_key|client_secret|refresh_token|id_token|session_id|dsn|signature|sig|cursor)["\']?\s*[:=]\s*)(?:"[^"]*"|\'[^\']*\'|[^\s&,;]+)~i', '$1[redacted]', $message) ?? '';
 
-        return preg_replace('~(["\']?(?:password|passwd|secret|token|api[_-]?key|access_token|private_key|client_secret|refresh_token|id_token|session_id|dsn|signature|sig|cursor)["\']?\s*[:=]\s*)(?:"[^"]*"|\'[^\']*\'|[^\s&,;]+)~i', '$1[redacted]', $message) ?? '';
+        return preg_replace('~(?<![A-Za-z0-9_-])(?:sk-(?:proj-|admin-|svcacct-|ant-)?[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,})(?![A-Za-z0-9_-])~', '[redacted]', $message) ?? '';
     }
 
     /**

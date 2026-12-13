@@ -133,12 +133,16 @@ final readonly class ProxymaSendGate implements ProviderSendGate
     {
         return match ($code) {
             'already_claimed' => ProviderSendDenial::AlreadyClaimed,
-            'sealed_wire_conflict', 'wire_mismatch' => ProviderSendDenial::WireMismatch,
-            'paused', 'billing_group_balance_exhausted', 'account_balance_exhausted', 'account_spend_limit_exceeded' => ProviderSendDenial::Paused,
-            'account_cooldown' => ProviderSendDenial::TargetCooldown,
+            'pricing_or_reservation_expired', 'provider_budget', 'account_budget', 'financial_hold', 'account_policy_missing', 'budget_period_missing' => ProviderSendDenial::Financial,
+            'account_cooldown', 'target_cooldown' => ProviderSendDenial::TargetCooldown,
+            'account_paused', 'paused', 'billing_group_balance_exhausted', 'account_balance_exhausted', 'account_spend_limit_exceeded' => ProviderSendDenial::Paused,
+            'rate_limit', 'rpm_limit', 'tpm_limit' => ProviderSendDenial::RateLimit,
+            'capacity_wait', 'concurrency_limit' => ProviderSendDenial::CapacityWait,
+            'sealed_wire_conflict', 'wire_fingerprint_mismatch', 'wire_mismatch' => ProviderSendDenial::WireMismatch,
+            'operation_identity_drift', 'authorization_revoked', 'financial_reservation_not_active', 'consumer_operation_drift', 'physical_call_missing' => ProviderSendDenial::Revoked,
             'account_unknown_hold', 'account_exposure_hold' => ProviderSendDenial::PolicyReview,
-            'authorization_revoked', 'financial_reservation_not_active', 'consumer_operation_drift' => ProviderSendDenial::Revoked,
-            default => ProviderSendDenial::Configuration,
+            'missing_provider_credential', 'proxyma_claim_authorizer_missing', 'provider_configuration_hold', 'account_auth_expired', 'account_disabled', 'account_retired', 'account_missing' => ProviderSendDenial::Configuration,
+            default => ProviderSendDenial::PolicyReview,
         };
     }
 }

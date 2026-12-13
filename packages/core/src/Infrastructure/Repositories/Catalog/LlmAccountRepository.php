@@ -12,6 +12,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use OverflowException;
 use Packman\Attributes\Api;
 
 /**
@@ -103,9 +104,17 @@ final readonly class LlmAccountRepository
             $topUpQuery->getQuery()->lockForUpdate();
             /** @var LlmAccount $account */
             $account = $topUpQuery->findOrFail($accountId);
+            if ($account->billing_mode === 'subscription_quota') {
+                throw new InvalidArgumentException('USD top-ups are prohibited for subscription_quota accounts.');
+            }
             LlmAccount::assertAllowedBillingTier($account->billing_tier);
 
-            $account->credit_deposited_micros = ($account->credit_deposited_micros ?? 0) + $amountMicros;
+            $previousDeposited = (string) ($account->credit_deposited_micros ?? 0);
+            $newDeposited = bcadd($previousDeposited, (string) $amountMicros, 0);
+            if (bccomp($newDeposited, (string) PHP_INT_MAX, 0) > 0) {
+                throw new OverflowException('Deposited credit exceeds 64-bit integer microUSD range.');
+            }
+            $account->credit_deposited_micros = (int) $newDeposited;
 
             $syncConfig = is_array($account->billing_sync_config) ? $account->billing_sync_config : [];
             $holds = is_array($syncConfig['holds'] ?? null) ? $syncConfig['holds'] : [];
@@ -162,6 +171,9 @@ final readonly class LlmAccountRepository
                 $existingConfig = is_array($account->billing_sync_config) ? $account->billing_sync_config : [];
                 if (isset($existingConfig['holds']) && ! isset($billingSyncConfig['holds'])) {
                     $billingSyncConfig['holds'] = $existingConfig['holds'];
+                }
+                if (isset($existingConfig['cooldowns']) && ! isset($billingSyncConfig['cooldowns'])) {
+                    $billingSyncConfig['cooldowns'] = $existingConfig['cooldowns'];
                 }
                 $account->billing_sync_config = $billingSyncConfig;
             }
@@ -223,7 +235,13 @@ final readonly class LlmAccountRepository
             $account->status = $status;
             $account->status_reason = $reason;
             if ($cooldownUntil !== null) {
-                $account->cooldown_until = $cooldownUntil;
+                $utcCooldown = $cooldownUntil->utc();
+                $account->cooldown_until = $utcCooldown;
+                $syncConfig = is_array($account->billing_sync_config) ? $account->billing_sync_config : [];
+                $cooldowns = is_array($syncConfig['cooldowns'] ?? null) ? $syncConfig['cooldowns'] : [];
+                $cooldowns['local_until'] = $utcCooldown->toIso8601String();
+                $syncConfig['cooldowns'] = $cooldowns;
+                $account->billing_sync_config = $syncConfig;
             }
             $account->save();
         });
@@ -242,8 +260,21 @@ final readonly class LlmAccountRepository
                 return;
             }
 
-            if ($account->cooldown_until === null || $cooldownUntil->gt($account->cooldown_until)) {
-                $account->cooldown_until = $cooldownUntil;
+            $utcCooldown = $cooldownUntil->utc();
+            $syncConfig = is_array($account->billing_sync_config) ? $account->billing_sync_config : [];
+            $cooldowns = is_array($syncConfig['cooldowns'] ?? null) ? $syncConfig['cooldowns'] : [];
+            $existingLocal = is_string($cooldowns['local_until'] ?? null) && $cooldowns['local_until'] !== ''
+                ? CarbonImmutable::parse($cooldowns['local_until'])->utc()
+                : null;
+            $nextLocal = ($existingLocal === null || $utcCooldown->gt($existingLocal))
+                ? $utcCooldown
+                : $existingLocal;
+            $cooldowns['local_until'] = $nextLocal->toIso8601String();
+            $syncConfig['cooldowns'] = $cooldowns;
+            $account->billing_sync_config = $syncConfig;
+
+            if ($account->cooldown_until === null || $utcCooldown->gt($account->cooldown_until)) {
+                $account->cooldown_until = $utcCooldown;
             }
 
             if ($account->status === 'active') {
@@ -268,6 +299,7 @@ final readonly class LlmAccountRepository
             ->update([
                 'status' => 'active',
                 'cooldown_until' => null,
+                'billing_sync_config' => $db->raw("CASE WHEN billing_sync_config IS NOT NULL THEN NULLIF(billing_sync_config - 'cooldowns', '{}'::jsonb) ELSE NULL END"),
                 'status_reason' => 'quota_reset_elapsed',
                 'updated_at' => $db->raw('clock_timestamp()'),
             ]);
@@ -280,10 +312,45 @@ final readonly class LlmAccountRepository
         $budgetAccountsTable = SchemaTables::table('budget_accounts', $db);
 
         return $db->transaction(static function () use ($db, $connection, $budgetAccountsTable, $accountId, $actor, $reason): LlmAccount {
+            $cleanActor = trim($actor) !== '' ? trim($actor) : 'system:activate_llm_account';
+            $cleanReason = trim($reason) !== '' ? trim($reason) : 'manual_activation';
+
+            /** @var LlmAccount $targetMeta */
+            $targetMeta = LlmAccount::on($connection)->findOrFail($accountId, ['id', 'budget_account_id']);
+            $primaryBudgetAccountId = trim($targetMeta->budget_account_id);
+
+            // Canonical lock order: create and lock budget_accounts BEFORE locking accounts (prevents AB-BA deadlock).
+            if ($primaryBudgetAccountId !== '') {
+                $db->insert(
+                    "INSERT INTO {$budgetAccountsTable} (account_id, currency, unknown_count_threshold, policy_actor, policy_reason)
+                     VALUES (?, 'USD', 1, ?, ?) ON CONFLICT DO NOTHING",
+                    [$primaryBudgetAccountId, $cleanActor, $cleanReason],
+                );
+                $db->select(
+                    "SELECT account_id, currency FROM {$budgetAccountsTable} WHERE account_id = ? ORDER BY account_id, currency FOR UPDATE",
+                    [$primaryBudgetAccountId],
+                );
+            }
+
             $reactivateQuery = LlmAccount::on($connection);
             $reactivateQuery->getQuery()->lockForUpdate();
             /** @var LlmAccount $account */
             $account = $reactivateQuery->findOrFail($accountId);
+
+            // Re-check budget_account_id after acquiring accounts lock in case it changed concurrently.
+            $lockedBudgetAccountId = trim($account->budget_account_id);
+            if ($lockedBudgetAccountId !== '' && $lockedBudgetAccountId !== $primaryBudgetAccountId) {
+                $db->insert(
+                    "INSERT INTO {$budgetAccountsTable} (account_id, currency, unknown_count_threshold, policy_actor, policy_reason)
+                     VALUES (?, 'USD', 1, ?, ?) ON CONFLICT DO NOTHING",
+                    [$lockedBudgetAccountId, $cleanActor, $cleanReason],
+                );
+                $db->select(
+                    "SELECT account_id, currency FROM {$budgetAccountsTable} WHERE account_id = ? ORDER BY account_id, currency FOR UPDATE",
+                    [$lockedBudgetAccountId],
+                );
+            }
+
             LlmAccount::assertAllowedBillingTier($account->billing_tier);
 
             $syncConfig = is_array($account->billing_sync_config) ? $account->billing_sync_config : [];
@@ -294,24 +361,15 @@ final readonly class LlmAccountRepository
             } else {
                 $syncConfig['holds'] = $holds;
             }
+            unset($syncConfig['cooldowns']);
 
             $account->billing_sync_config = $syncConfig === [] ? null : $syncConfig;
             $account->balance_exhausted_at = null;
             $account->cooldown_until = null;
             $account->locally_enabled = true;
             $account->status = 'active';
-            $cleanActor = trim($actor) !== '' ? trim($actor) : 'system:activate_llm_account';
-            $cleanReason = trim($reason) !== '' ? trim($reason) : 'manual_activation';
             $account->status_reason = sprintf('Activated by %s: %s', $cleanActor, $cleanReason);
             $account->save();
-
-            if (trim($account->budget_account_id) !== '') {
-                $db->insert(
-                    "INSERT INTO {$budgetAccountsTable} (account_id, currency, unknown_count_threshold, policy_actor, policy_reason)
-                     VALUES (?, ?, 1, ?, ?) ON CONFLICT DO NOTHING",
-                    [trim($account->budget_account_id), 'USD', $cleanActor, $cleanReason],
-                );
-            }
 
             return $account;
         });

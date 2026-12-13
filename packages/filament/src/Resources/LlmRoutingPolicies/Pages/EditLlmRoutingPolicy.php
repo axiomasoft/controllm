@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace ControLlm\Filament\Resources\LlmRoutingPolicies\Pages;
 
 use ControLlm\Filament\Resources\LlmRoutingPolicies\LlmRoutingPolicyResource;
+use ControLlm\Filament\Resources\LlmRoutingPolicies\Schemas\LlmRoutingPolicyForm;
+use ControLlm\Infrastructure\Eloquent\LlmRoutingPolicy;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
@@ -23,5 +25,21 @@ final class EditLlmRoutingPolicy extends EditRecord
             ViewAction::make(),
             DeleteAction::make(),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    #[Override]
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $policy = $this->getRecord();
+        if ($policy instanceof LlmRoutingPolicy) {
+            $submitted = is_array($data['criteria'] ?? null) ? $data['criteria'] : [];
+            $data['criteria'] = array_replace($policy->criteria, $submitted);
+        }
+
+        return LlmRoutingPolicyForm::sanitizePayload($data);
     }
 }

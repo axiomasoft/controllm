@@ -27,6 +27,8 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final readonly class GeminiInteractionsClient implements ProviderWireCodec
 {
+    private const string DEFAULT_ORIGIN = 'https://generativelanguage.googleapis.com';
+
     private const array ALLOWED_OPTIONS = [
         'max_output_tokens',
         'temperature',
@@ -50,7 +52,8 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
     #[Override]
     public function compileGeneration(ProviderOperationPlan $plan, string $origin, ?string $previousInteractionId = null): ProviderWireRequest
     {
-        $resolvedOrigin = rtrim($origin !== '' ? $origin : $this->origin, '/');
+        $fallbackOrigin = $this->origin !== '' ? $this->origin : self::DEFAULT_ORIGIN;
+        $resolvedOrigin = rtrim($origin !== '' ? $origin : $fallbackOrigin, '/');
         [$max, $generationConfig] = $this->validateAndBuildConfig($plan);
         $context = $plan->context;
         $input = $plan->generation;
@@ -62,11 +65,10 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
 
         $parts = [];
         if ($input->files !== [] && $effectivePreviousId === null) {
-            if ($input->capabilities !== null) {
-                $input->capabilities->assertContext($context, 'interactions');
-                if (! $input->capabilities->files) {
-                    throw new OperationDenied('files_unsupported');
-                }
+            $capabilities = $input->capabilities ?? throw new OperationDenied('capability_configuration_hold');
+            $capabilities->assertContext($context, 'interactions');
+            if (! $capabilities->files) {
+                throw new OperationDenied('files_unsupported');
             }
             foreach ($input->files as $file) {
                 $this->assertOwnedActiveFile($file, $plan);
@@ -133,11 +135,10 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
             throw new InvalidArgumentException('Unsupported pinned Gemini Interactions operation/options.');
         }
 
-        if ($input->capabilities !== null) {
-            $input->capabilities->assertContext($context, 'interactions');
-            if (! $input->capabilities->files) {
-                throw new OperationDenied('files_unsupported');
-            }
+        $capabilities = $input->capabilities ?? throw new OperationDenied('capability_configuration_hold');
+        $capabilities->assertContext($context, 'interactions');
+        if (! $capabilities->files) {
+            throw new OperationDenied('files_unsupported');
         }
 
         if ($input->files === []) {
@@ -213,7 +214,7 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
             ],
         ];
 
-        $resolvedOrigin = rtrim($this->origin, '/');
+        $resolvedOrigin = rtrim($this->origin !== '' ? $this->origin : self::DEFAULT_ORIGIN, '/');
 
         return new ProviderWireRequest(
             operation: $plan,
@@ -333,6 +334,20 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
             throw new InvalidArgumentException('Invalid pinned Gemini Interactions max_output_tokens.');
         }
 
+        $temperature = $context->options['temperature'] ?? null;
+        $topP = $context->options['top_p'] ?? null;
+        $topK = $context->options['top_k'] ?? null;
+
+        if ($temperature !== null && ! self::isValidDecimalInRange($temperature, '0', '2')) {
+            throw new InvalidArgumentException('Invalid pinned Gemini Interactions sampling bounds.');
+        }
+        if ($topP !== null && ! self::isValidDecimalInRange($topP, '0', '1')) {
+            throw new InvalidArgumentException('Invalid pinned Gemini Interactions sampling bounds.');
+        }
+        if ($topK !== null && (! is_int($topK) || $topK < 1)) {
+            throw new InvalidArgumentException('Invalid pinned Gemini Interactions sampling bounds.');
+        }
+
         $rawLevel = $context->thinking['level'] ?? $context->thinking['effort'] ?? null;
         $generationConfig = [
             'max_output_tokens' => $max,
@@ -351,6 +366,30 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
         }
 
         return [$max, $generationConfig];
+    }
+
+    /**
+     * Validates a strict non-negative decimal (rejecting exponent notation) and compares with full scale.
+     *
+     * @param  numeric-string  $min
+     * @param  numeric-string  $max
+     */
+    private static function isValidDecimalInRange(mixed $value, string $min, string $max): bool
+    {
+        if (! is_int($value) && ! is_string($value)) {
+            return false;
+        }
+        $raw = (string) $value;
+        if (preg_match('/^\d+(?:\.\d+)?$/D', $raw) !== 1 || ! is_numeric($raw)) {
+            return false;
+        }
+        $dotPos = strpos($raw, '.');
+        $scale = $dotPos === false ? 0 : strlen($raw) - $dotPos - 1;
+        if ($scale > 18) {
+            return false;
+        }
+
+        return bccomp($raw, $min, $scale) >= 0 && bccomp($raw, $max, $scale) <= 0;
     }
 
     private function assertOwnedActiveFile(ProviderFileAsset $file, ProviderOperationPlan $plan): void

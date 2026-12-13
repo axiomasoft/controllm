@@ -36,6 +36,7 @@ final readonly class DirectHttpTransport
 
             $factory = $this->http ?? new HttpFactory;
             $pending = $factory->createPendingRequest()
+                ->withoutRedirecting()
                 ->withHeaders($headers)
                 ->connectTimeout($this->wireOptions->connectTimeoutSeconds)
                 ->timeout($this->wireOptions->totalTimeoutSeconds);

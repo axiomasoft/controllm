@@ -57,7 +57,12 @@ final readonly class ProxymaOpenAiCostsTransport implements OpenAiCostsTransport
             throw new InvalidArgumentException('OpenAI Costs API timeout must be positive.');
         }
 
+        $safeOrigin = new SafeUrl($origin);
         $safeUrl = new SafeUrl($url);
+        if (! $safeOrigin->origin->equals($safeUrl->origin)) {
+            throw new InvalidArgumentException('OpenAI Costs URL does not match pinned origin.');
+        }
+
         $timeoutMs = $timeoutSeconds * 1000;
         $operationId = Uuid::random();
         $tenant = $this->tenant ?? TenantKey::system();

@@ -4,29 +4,51 @@ declare(strict_types=1);
 
 namespace ControLlm\Filament\Resources\LlmAccounts\Schemas;
 
+use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Database\SchemaTables;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Packman\Attributes\Api;
+use WeakMap;
 
 #[Api(since: '1.0')]
 final class LlmAccountInfolist
 {
+    /** @var WeakMap<LlmAccount, array{calls: int, input: int, cached: int, output: int, thinking: int}>|null */
+    private static ?WeakMap $statsCache = null;
+
     /** @return array{calls: int, input: int, cached: int, output: int, thinking: int} */
     private static function loadTokenStats(LlmAccount $record): array
     {
-        $callsTable = SchemaTables::table('provider_calls');
-        $resTable = SchemaTables::table('budget_reservations');
-        $periodsTable = SchemaTables::table('budget_periods');
+        self::$statsCache ??= new WeakMap;
+        if (isset(self::$statsCache[$record])) {
+            return self::$statsCache[$record];
+        }
 
-        $row = DB::table($callsTable.' as c')
+        $connectionName = $record->getConnectionName() ?? app(ControLlmOptions::class)->connection;
+        $db = DB::connection($connectionName);
+        $requestsTable = SchemaTables::table('provider_requests', $db);
+        $callsTable = SchemaTables::table('provider_calls', $db);
+        $resTable = SchemaTables::table('budget_reservations', $db);
+        $periodsTable = SchemaTables::table('budget_periods', $db);
+
+        $row = $db->table($callsTable.' as c')
+            ->join($requestsTable.' as q', 'q.logical_request_id', '=', 'c.logical_request_id')
             ->join($resTable.' as b', 'b.id', '=', 'c.reservation_id')
             ->join($periodsTable.' as p', 'p.id', '=', 'b.period_id')
-            ->where('p.account_id', $record->budget_account_id)
+            ->whereRaw("c.outcome IS DISTINCT FROM 'not_sent'")
+            ->where(static function (QueryBuilder $query) use ($record): void {
+                $query->whereRaw("q.context_json->>'catalog_account_id' = ?", [$record->id])
+                    ->orWhere(static function (QueryBuilder $fallback) use ($record): void {
+                        $fallback->whereRaw("q.context_json->>'catalog_account_id' IS NULL")
+                            ->where('p.account_id', $record->budget_account_id);
+                    });
+            })
             ->selectRaw("count(*) AS calls,
                 coalesce(sum((c.usage->>'uncached_input')::bigint) FILTER (WHERE c.usage IS NOT NULL AND c.usage_status<>'unknown'), 0)::bigint AS uncached_input,
                 coalesce(sum((c.usage->>'cached_input')::bigint) FILTER (WHERE c.usage IS NOT NULL AND c.usage_status<>'unknown'), 0)::bigint AS cached_input,
@@ -34,17 +56,19 @@ final class LlmAccountInfolist
                 coalesce(sum(coalesce((c.usage->>'thinking')::bigint, 0)) FILTER (WHERE c.usage IS NOT NULL AND c.usage_status<>'unknown'), 0)::bigint AS thinking_tokens")
             ->first();
 
-        if ($row === null) {
-            return ['calls' => 0, 'input' => 0, 'cached' => 0, 'output' => 0, 'thinking' => 0];
-        }
+        $stats = $row === null
+            ? ['calls' => 0, 'input' => 0, 'cached' => 0, 'output' => 0, 'thinking' => 0]
+            : [
+                'calls' => is_numeric($row->calls ?? null) ? (int) $row->calls : 0,
+                'input' => is_numeric($row->uncached_input ?? null) ? (int) $row->uncached_input : 0,
+                'cached' => is_numeric($row->cached_input ?? null) ? (int) $row->cached_input : 0,
+                'output' => is_numeric($row->output_tokens ?? null) ? (int) $row->output_tokens : 0,
+                'thinking' => is_numeric($row->thinking_tokens ?? null) ? (int) $row->thinking_tokens : 0,
+            ];
 
-        return [
-            'calls' => is_numeric($row->calls ?? null) ? (int) $row->calls : 0,
-            'input' => is_numeric($row->uncached_input ?? null) ? (int) $row->uncached_input : 0,
-            'cached' => is_numeric($row->cached_input ?? null) ? (int) $row->cached_input : 0,
-            'output' => is_numeric($row->output_tokens ?? null) ? (int) $row->output_tokens : 0,
-            'thinking' => is_numeric($row->thinking_tokens ?? null) ? (int) $row->thinking_tokens : 0,
-        ];
+        self::$statsCache[$record] = $stats;
+
+        return $stats;
     }
 
     public static function configure(Schema $schema): Schema
@@ -122,7 +146,7 @@ final class LlmAccountInfolist
                             ->label('Provider-reported spend')
                             ->state(static function (LlmAccount $record): string {
                                 if ($record->billing_mode === 'subscription_quota') {
-                                    return '— (subscription)';
+                                    return '— (подписка)';
                                 }
 
                                 return $record->provider_reported_spent_micros === null
@@ -137,7 +161,7 @@ final class LlmAccountInfolist
                             ->label('Credit deposited')
                             ->state(static function (LlmAccount $record): string {
                                 if ($record->billing_mode === 'subscription_quota') {
-                                    return '— (subscription)';
+                                    return '— (подписка)';
                                 }
 
                                 return $record->credit_deposited_micros === null
@@ -148,7 +172,7 @@ final class LlmAccountInfolist
                             ->label('Estimated remaining')
                             ->state(static function (LlmAccount $record): string {
                                 if ($record->billing_mode === 'subscription_quota') {
-                                    return '— (subscription)';
+                                    return '— (подписка)';
                                 }
                                 $remaining = $record->estimatedRemainingMicros();
 
@@ -159,19 +183,35 @@ final class LlmAccountInfolist
                         TextEntry::make('ledger_spent_micros')
                             ->label('Ledger accrued')
                             ->state(static fn (LlmAccount $record): string => $record->billing_mode === 'subscription_quota'
-                                ? '— (subscription)'
+                                ? '— (подписка)'
                                 : '$'.bcdiv((string) ($record->ledger_spent_micros ?? 0), '1000000', 4)),
                         TextEntry::make('ledger_reserved_micros')
                             ->label('Reserved (in-flight / unknown)')
                             ->state(static fn (LlmAccount $record): string => $record->billing_mode === 'subscription_quota'
-                                ? '— (subscription)'
+                                ? '— (подписка)'
                                 : '$'.bcdiv((string) ($record->ledger_reserved_micros ?? 0), '1000000', 4)),
                         TextEntry::make('daily_budget_micros')
                             ->label('Daily limit')
-                            ->formatStateUsing(static fn (?int $state): string => $state === null ? '—' : '$'.bcdiv((string) $state, '1000000', 2)),
+                            ->state(static function (LlmAccount $record): string {
+                                if ($record->billing_mode === 'subscription_quota') {
+                                    return '— (подписка)';
+                                }
+
+                                return $record->daily_budget_micros === null
+                                    ? '—'
+                                    : '$'.bcdiv((string) $record->daily_budget_micros, '1000000', 2);
+                            }),
                         TextEntry::make('ten_min_spend_guard_micros')
                             ->label('10-min guard')
-                            ->formatStateUsing(static fn (?int $state): string => $state === null ? '—' : '$'.bcdiv((string) $state, '1000000', 2)),
+                            ->state(static function (LlmAccount $record): string {
+                                if ($record->billing_mode === 'subscription_quota') {
+                                    return '— (подписка)';
+                                }
+
+                                return $record->ten_min_spend_guard_micros === null
+                                    ? '—'
+                                    : '$'.bcdiv((string) $record->ten_min_spend_guard_micros, '1000000', 2);
+                            }),
                         TextEntry::make('balance_exhausted_at')
                             ->label('Balance exhausted at')
                             ->dateTime()

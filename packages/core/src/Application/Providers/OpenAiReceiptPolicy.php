@@ -43,6 +43,7 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
     #[Override]
     public function assessWithHeaders(OperationPurpose $purpose, int $status, string $body, array $headers): ReceiptAssessment
     {
+        $contentType = self::normalizedContentType($headers);
         $decoded = null;
         if ($body !== '') {
             try {
@@ -52,19 +53,85 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
                 }
             } catch (JsonException) {
                 if ($status >= 200 && $status < 300) {
-                    $this->logDiagnostic('openai_malformed_json_2xx', $purpose, $status, $headers);
+                    if ($purpose !== OperationPurpose::Lookup || ! self::isValidJsonlBody($body, $contentType)) {
+                        $this->logDiagnostic('openai_malformed_json_2xx', $purpose, $status, $headers);
 
-                    return new ReceiptAssessment(
-                        outcome: ReceiptOutcome::Unknown,
-                        cost: null,
-                        policyEvidence: 'openai/1:malformed_json_body',
-                        usage: new ProviderUsage(0, 0, 0, 0, 0, true),
-                    );
+                        return new ReceiptAssessment(
+                            outcome: ReceiptOutcome::Unknown,
+                            cost: null,
+                            policyEvidence: 'openai/1:malformed_json_body',
+                            usage: new ProviderUsage(0, 0, 0, 0, 0, true),
+                        );
+                    }
                 }
             }
         }
 
         if ($status >= 200 && $status < 300) {
+            if ($purpose === OperationPurpose::Lookup) {
+                if (trim($body) === '') {
+                    return new ReceiptAssessment(
+                        outcome: ReceiptOutcome::Unknown,
+                        cost: null,
+                        policyEvidence: 'openai/1:empty_success_body',
+                        usage: new ProviderUsage(0, 0, 0, 0, 0, true),
+                    );
+                }
+
+                if ($decoded !== null) {
+                    if ($decoded === [] || array_is_list($decoded)) {
+                        return new ReceiptAssessment(
+                            outcome: ReceiptOutcome::Unknown,
+                            cost: null,
+                            policyEvidence: 'openai/2:invalid_lookup_body',
+                            usage: new ProviderUsage(0, 0, 0, 0, 0, true),
+                        );
+                    }
+
+                    $hasCustomId = is_string($decoded['custom_id'] ?? null) && $decoded['custom_id'] !== '';
+                    if (! $hasCustomId && is_array($decoded['error'] ?? null)) {
+                        $code = is_string($decoded['error']['code'] ?? null) && $decoded['error']['code'] !== ''
+                            ? $decoded['error']['code']
+                            : 'provider_error_envelope';
+
+                        return new ReceiptAssessment(ReceiptOutcome::BilledError, null, 'openai/1:'.$code);
+                    }
+
+                    $hasId = is_string($decoded['id'] ?? null) && $decoded['id'] !== '';
+                    if (! $hasId && ! $hasCustomId && ! self::isDownloadContentType($contentType)) {
+                        return new ReceiptAssessment(
+                            outcome: ReceiptOutcome::Unknown,
+                            cost: null,
+                            policyEvidence: 'openai/2:invalid_lookup_body',
+                            usage: new ProviderUsage(0, 0, 0, 0, 0, true),
+                        );
+                    }
+
+                    return new ReceiptAssessment(
+                        outcome: ReceiptOutcome::Success,
+                        cost: '0',
+                        policyEvidence: 'openai/2:lookup',
+                        usage: new ProviderUsage(0, 0, 0, 0, 0, false),
+                    );
+                }
+
+                if (! self::isValidJsonlBody($body, $contentType)) {
+                    return new ReceiptAssessment(
+                        outcome: ReceiptOutcome::Unknown,
+                        cost: null,
+                        policyEvidence: 'openai/2:invalid_lookup_body',
+                        usage: new ProviderUsage(0, 0, 0, 0, 0, true),
+                    );
+                }
+
+                return new ReceiptAssessment(
+                    outcome: ReceiptOutcome::Success,
+                    cost: '0',
+                    policyEvidence: 'openai/2:lookup_jsonl',
+                    usage: new ProviderUsage(0, 0, 0, 0, 0, false),
+                );
+            }
+
             if ($decoded === null) {
                 return new ReceiptAssessment(ReceiptOutcome::Unknown, null, 'openai/1:empty_success_body');
             }
@@ -129,6 +196,15 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
                 usage: $usage,
                 resolvedModelVersion: $model,
                 finishReason: $this->finishReason($decodedMap),
+            );
+        }
+
+        if ($status === 404 && $purpose === OperationPurpose::Lookup) {
+            return new ReceiptAssessment(
+                outcome: ReceiptOutcome::NonbillableRetry,
+                cost: '0',
+                policyEvidence: 'openai/2:lookup_not_found',
+                usage: new ProviderUsage(0, 0, 0, 0, 0, false),
             );
         }
 
@@ -484,6 +560,69 @@ final readonly class OpenAiReceiptPolicy implements AssetRecoveryPolicy, HeaderA
             shouldFailFast: false,
             errorCode: $parsedCode ?? $parsedType,
         );
+    }
+
+    /** @param array<string, string|list<string>> $headers */
+    private static function normalizedContentType(array $headers): ?string
+    {
+        foreach ($headers as $name => $value) {
+            if (strtolower($name) !== 'content-type') {
+                continue;
+            }
+            $raw = is_array($value) ? ($value[0] ?? null) : $value;
+            if (! is_string($raw) || trim($raw) === '') {
+                return null;
+            }
+            $semicolon = strpos($raw, ';');
+            $mediaType = $semicolon === false ? $raw : substr($raw, 0, $semicolon);
+
+            return strtolower(trim($mediaType));
+        }
+
+        return null;
+    }
+
+    private static function isDownloadContentType(?string $contentType): bool
+    {
+        return in_array($contentType, [
+            'application/jsonl',
+            'application/x-ndjson',
+            'application/ndjson',
+            'application/octet-stream',
+            'text/plain',
+            'text/jsonl',
+            'text/x-ndjson',
+        ], true);
+    }
+
+    private static function isValidJsonlBody(string $body, ?string $contentType): bool
+    {
+        if ($contentType === 'application/json') {
+            return false;
+        }
+
+        $trimmed = rtrim($body, "\r\n");
+        if (trim($trimmed) === '') {
+            return false;
+        }
+
+        $validLines = 0;
+        foreach (explode("\n", $trimmed) as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+            try {
+                $parsed = json_decode($line, associative: true, depth: 64, flags: JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                return false;
+            }
+            if (! is_array($parsed) || $parsed === [] || array_is_list($parsed)) {
+                return false;
+            }
+            $validLines++;
+        }
+
+        return $validLines > 0;
     }
 
     private function isSpendLimitSignal(?string $signal, ?ProviderErrorCode $parsed): bool

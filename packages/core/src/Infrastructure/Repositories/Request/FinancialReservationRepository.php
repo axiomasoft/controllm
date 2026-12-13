@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace ControLlm\Infrastructure\Repositories\Request;
 
-use ControLlm\Application\Billing\AccountSpendWindowReader;
 use ControLlm\Application\Billing\BudgetGuardPolicy;
+use ControLlm\Application\Billing\UsdCurrencyConverter;
 use ControLlm\Application\Schema\CanonicalJson;
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Contracts\Settings\RoutingSettingsProvider;
 use ControLlm\Database\SchemaTables;
-use ControLlm\Domain\Dto\Requests\CostMath;
 use ControLlm\Domain\Dto\Requests\FinancialAmount;
 use ControLlm\Domain\Dto\Requests\ProviderCall;
 use ControLlm\Domain\Dto\Requests\UnknownOperationPolicy;
@@ -20,7 +19,9 @@ use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use JsonException;
 use LogicException;
+use OverflowException;
 use Packman\Attributes\Api;
 use Ramsey\Uuid\Uuid;
 
@@ -190,35 +191,40 @@ final readonly class FinancialReservationRepository
         $callsTable = SchemaTables::table('provider_calls', $db);
         $reservationsTable = SchemaTables::table('budget_reservations', $db);
         $periodsTable = SchemaTables::table('budget_periods', $db);
+        $accountsTable = SchemaTables::table('accounts', $db);
+        $billingModeSql = self::billingModeSql($accountsTable, 'q', 'r');
 
         $unknownExposure = ProviderRow::one(
             "SELECT COALESCE(sum(r.upper_bound),0) AS amount FROM {$requestsTable} q
              JOIN {$callsTable} c ON c.logical_request_id=q.logical_request_id
              JOIN {$reservationsTable} r ON r.id=c.reservation_id JOIN {$periodsTable} p ON p.id=r.period_id
-             WHERE p.account_id=? AND p.currency=? AND r.state='reserved' AND q.state IN ('unknown','abandoned_unknown')",
+             WHERE p.account_id=? AND p.currency=? AND r.state='reserved' AND q.state IN ('unknown','abandoned_unknown')
+               AND ({$billingModeSql}) IS DISTINCT FROM 'subscription_quota'",
             $bindings,
             $db,
         )?->decimal('amount') ?? '0';
 
         $budgetSettings = $this->budgetPolicy->resolve($this->settings);
         $unknownExposureCap = FinancialAmount::normalize($budgetSettings['unknown_exposure_cap_usd']);
-        $unknownExposureUsd = AccountSpendWindowReader::normalizeAmountToUsd(
+        $unknownExposureUsd = UsdCurrencyConverter::toUsdDecimal(
             $unknownExposure,
             $account->string('currency'),
             $budgetSettings['usd_to_rub_rate'],
         );
 
-        if (bccomp($newExposure, '0', 8) > 0
-            && $unknownExposureUsd !== null
-            && bccomp($unknownExposureUsd, '0', 8) > 0
-            && bccomp($unknownExposureUsd, $unknownExposureCap, 8) >= 0) {
-            throw new OperationDenied('account_unknown_hold');
+        if (bccomp($newExposure, '0', 8) > 0 && bccomp($unknownExposure, '0', 8) > 0) {
+            if ($unknownExposureUsd === null || bccomp($unknownExposureUsd, $unknownExposureCap, 8) >= 0) {
+                throw new OperationDenied('account_unknown_hold');
+            }
         }
 
         $exposure = ProviderRow::one(
             "SELECT COALESCE(sum(r.upper_bound),0) AS amount FROM {$reservationsTable} r
+             JOIN {$callsTable} c ON c.reservation_id=r.id
+             JOIN {$requestsTable} q ON q.logical_request_id=c.logical_request_id
              JOIN {$periodsTable} p ON p.id=r.period_id
-             WHERE p.account_id=? AND p.currency=? AND r.state='reserved'",
+             WHERE p.account_id=? AND p.currency=? AND r.state='reserved'
+               AND ({$billingModeSql}) IS DISTINCT FROM 'subscription_quota'",
             $bindings,
             $db,
         )?->decimal('amount') ?? '0';
@@ -236,6 +242,12 @@ final readonly class FinancialReservationRepository
         $amount = FinancialAmount::normalize($amount);
         TransactionGuard::requireActive('Financial operation', $db);
 
+        $isSubscription = $call->context->billingMode === 'subscription_quota'
+            || ($call->context->options['billing_mode'] ?? null) === 'subscription_quota';
+        if ($isSubscription && bccomp($amount, '0', 8) > 0) {
+            throw new OperationDenied('subscription_quota_monetary_charge_prohibited');
+        }
+
         $receiptHash = $call->claimed && $verifiedReceiptHash !== null && preg_match('/^[a-f0-9]{64}$/D', $verifiedReceiptHash) === 1
             ? $verifiedReceiptHash : null;
         $overdraft = bccomp($amount, $call->upperBound, 8) > 0;
@@ -249,7 +261,7 @@ final readonly class FinancialReservationRepository
         $periodsTable = SchemaTables::table('budget_periods', $db);
 
         $row = ProviderRow::one(
-            "SELECT state,settled_amount,operation_id,period_id,upper_bound FROM {$reservationsTable} WHERE id=? FOR UPDATE",
+            "SELECT state,settled_amount,operation_id,period_id,upper_bound,pricing_snapshot::text AS pricing_snapshot FROM {$reservationsTable} WHERE id=? FOR UPDATE",
             [$call->authorization->reservationId],
             $db,
         ) ?? throw new LogicException('Missing reservation.');
@@ -260,15 +272,36 @@ final readonly class FinancialReservationRepository
             throw new OperationDenied('reservation_identity_mismatch');
         }
 
-        $catalogAccountId = $call->catalogAccountId ?? $call->context->catalogAccountId;
-        $actualMicros = CostMath::usdStringToMicros($amount);
+        $snapshotMeta = self::decodeSnapshotMeta($row->string('pricing_snapshot'));
+        $catalogAccountId = $call->catalogAccountId
+            ?? $call->context->catalogAccountId
+            ?? self::snapshotCatalogAccountId($snapshotMeta);
+        $fxRate = self::snapshotFxRate($snapshotMeta)
+            ?? UsdCurrencyConverter::formatRate($this->budgetPolicy->resolve($this->settings)['usd_to_rub_rate']);
 
         if ($row->string('state') === 'settled') {
             $previous = $row->decimal('settled_amount');
-            if (bccomp($previous, $settled, 8) !== 0 || $overdraft) {
+            $periodRow = ProviderRow::one(
+                "SELECT cap,spent,reserved FROM {$periodsTable} WHERE id=? FOR UPDATE",
+                [$call->periodId],
+                $db,
+            ) ?? throw new OperationDenied('budget_period_missing');
+
+            $maxAllowedInPeriod = bcadd(
+                bcsub(bcsub($periodRow->decimal('cap'), $periodRow->decimal('spent'), 8), $periodRow->decimal('reserved'), 8),
+                $previous,
+                8,
+            );
+            if (bccomp($maxAllowedInPeriod, '0', 8) < 0) {
+                $maxAllowedInPeriod = '0.00000000';
+            }
+            $effectiveSettled = bccomp($settled, $maxAllowedInPeriod, 8) > 0 ? $maxAllowedInPeriod : $settled;
+            $hasEffectiveOverdraft = bccomp($amount, $effectiveSettled, 8) > 0;
+
+            if (bccomp($previous, $effectiveSettled, 8) !== 0 || $hasEffectiveOverdraft) {
                 if ($receiptHash === null
                     || ProviderRow::one(
-                        "SELECT id FROM {$actionsTable} WHERE physical_call_id=? AND action='conservative_settlement'",
+                        "SELECT id FROM {$actionsTable} WHERE physical_call_id=? AND action IN ('conservative_settlement', 'release_stale_unknown_reserve')",
                         [$call->authorization->physicalCallId],
                         $db,
                     ) === null) {
@@ -276,20 +309,23 @@ final readonly class FinancialReservationRepository
                 }
                 $auditId = (string) Uuid::uuid5(Uuid::NAMESPACE_URL, 'llm-receipt-settlement:'.$call->authorization->physicalCallId.':'.$receiptHash);
                 $alreadyReconciled = ProviderRow::one("SELECT id FROM {$actionsTable} WHERE id=?", [$auditId], $db) !== null;
-                $this->auditReceiptSettlement(call: $call, hash: $receiptHash, previous: $previous, settled: $settled, actual: $amount);
+                $this->auditReceiptSettlement(call: $call, hash: $receiptHash, previous: $previous, settled: $effectiveSettled, actual: $amount);
                 if (! $alreadyReconciled) {
-                    if (bccomp($previous, $settled, 8) !== 0) {
-                        $db->update("UPDATE {$periodsTable} SET spent=spent-?+? WHERE id=?", [$previous, $settled, $call->periodId]);
-                        $db->update("UPDATE {$reservationsTable} SET settled_amount=? WHERE id=?", [$settled, $call->authorization->reservationId]);
+                    if (bccomp($previous, $effectiveSettled, 8) !== 0) {
+                        $db->update("UPDATE {$periodsTable} SET spent=GREATEST(0, spent-?+?) WHERE id=?", [$previous, $effectiveSettled, $call->periodId]);
+                        $db->update("UPDATE {$reservationsTable} SET settled_amount=? WHERE id=?", [$effectiveSettled, $call->authorization->reservationId]);
                     }
-                    $prevMicros = CostMath::usdStringToMicros($previous);
-                    $this->applyCatalogAccountSettlement(
-                        budgetAccountId: $call->context->account,
-                        catalogAccountId: $catalogAccountId,
-                        releaseReservedMicros: 0,
-                        subSpentMicros: $prevMicros,
-                        addSpentMicros: $actualMicros,
-                    );
+                    $resolvedTargetId = $this->resolveCatalogAccountTargetId($call->context->account, $catalogAccountId);
+                    if ($resolvedTargetId !== null) {
+                        $prevMicros = self::toCatalogUsdMicros($previous, $call->currency, $fxRate, ceil: false);
+                        $actualMicros = self::toCatalogUsdMicros($amount, $call->currency, $fxRate, ceil: false);
+                        $this->applyCatalogAccountSettlement(
+                            catalogAccountId: $resolvedTargetId,
+                            releaseReservedMicros: 0,
+                            subSpentMicros: $prevMicros,
+                            addSpentMicros: $actualMicros,
+                        );
+                    }
                 }
             }
 
@@ -306,14 +342,18 @@ final readonly class FinancialReservationRepository
         $db->update("UPDATE {$periodsTable} SET reserved=reserved-?,spent=spent+? WHERE id=?", [$call->upperBound, $settled, $call->periodId]);
         $db->update("UPDATE {$reservationsTable} SET state='settled',settled_amount=? WHERE id=?", [$settled, $call->authorization->reservationId]);
 
-        $upperBoundMicros = CostMath::usdStringToMicros(FinancialAmount::normalize($call->upperBound));
-        $this->applyCatalogAccountSettlement(
-            budgetAccountId: $call->context->account,
-            catalogAccountId: $catalogAccountId,
-            releaseReservedMicros: $upperBoundMicros,
-            subSpentMicros: 0,
-            addSpentMicros: $actualMicros,
-        );
+        $resolvedTargetId = $this->resolveCatalogAccountTargetId($call->context->account, $catalogAccountId);
+        if ($resolvedTargetId !== null) {
+            $releaseReservedMicros = self::snapshotReservedUsdMicros($snapshotMeta)
+                ?? self::toCatalogUsdMicros(FinancialAmount::normalize($call->upperBound), $call->currency, $fxRate, ceil: true);
+            $actualMicros = self::toCatalogUsdMicros($amount, $call->currency, $fxRate, ceil: false);
+            $this->applyCatalogAccountSettlement(
+                catalogAccountId: $resolvedTargetId,
+                releaseReservedMicros: $releaseReservedMicros,
+                subSpentMicros: 0,
+                addSpentMicros: $actualMicros,
+            );
+        }
     }
 
     /**
@@ -330,7 +370,7 @@ final readonly class FinancialReservationRepository
         $periodsTable = SchemaTables::table('budget_periods', $db);
 
         $row = ProviderRow::one(
-            "SELECT state,operation_id,period_id,upper_bound FROM {$reservationsTable} WHERE id=? FOR UPDATE",
+            "SELECT state,operation_id,period_id,upper_bound,pricing_snapshot::text AS pricing_snapshot FROM {$reservationsTable} WHERE id=? FOR UPDATE",
             [$call->authorization->reservationId],
             $db,
         ) ?? throw new LogicException('Missing reservation.');
@@ -347,40 +387,159 @@ final readonly class FinancialReservationRepository
         $bound = FinancialAmount::normalize($call->upperBound);
         $db->update("UPDATE {$periodsTable} SET reserved=GREATEST(0, reserved-?) WHERE id=?", [$bound, $call->periodId]);
         $db->update("UPDATE {$reservationsTable} SET state='settled',settled_amount=0 WHERE id=?", [$call->authorization->reservationId]);
-        $this->applyCatalogAccountSettlement(
-            budgetAccountId: $call->context->account,
-            catalogAccountId: $call->catalogAccountId ?? $call->context->catalogAccountId,
-            releaseReservedMicros: CostMath::usdStringToMicros($bound),
-            subSpentMicros: 0,
-            addSpentMicros: 0,
-        );
+
+        $snapshotMeta = self::decodeSnapshotMeta($row->string('pricing_snapshot'));
+        $catalogAccountId = $call->catalogAccountId
+            ?? $call->context->catalogAccountId
+            ?? self::snapshotCatalogAccountId($snapshotMeta);
+        $resolvedTargetId = $this->resolveCatalogAccountTargetId($call->context->account, $catalogAccountId);
+        if ($resolvedTargetId !== null) {
+            $fxRate = self::snapshotFxRate($snapshotMeta)
+                ?? UsdCurrencyConverter::formatRate($this->budgetPolicy->resolve($this->settings)['usd_to_rub_rate']);
+            $releaseReservedMicros = self::snapshotReservedUsdMicros($snapshotMeta)
+                ?? self::toCatalogUsdMicros($bound, $call->currency, $fxRate, ceil: true);
+
+            $this->applyCatalogAccountSettlement(
+                catalogAccountId: $resolvedTargetId,
+                releaseReservedMicros: $releaseReservedMicros,
+                subSpentMicros: 0,
+                addSpentMicros: 0,
+            );
+        }
 
         return $bound;
     }
 
+    private function resolveCatalogAccountTargetId(string $budgetAccountId, ?string $catalogAccountId): ?string
+    {
+        if ($catalogAccountId !== null && Str::isUuid($catalogAccountId)) {
+            return $catalogAccountId;
+        }
+
+        $db = $this->db();
+        $accountsTable = SchemaTables::table('accounts', $db);
+        $rows = ProviderRow::all(
+            "SELECT id::text AS id FROM {$accountsTable} WHERE budget_account_id = ? ORDER BY id LIMIT 2",
+            [$budgetAccountId],
+            $db,
+        );
+
+        return count($rows) === 1 ? $rows[0]->string('id') : null;
+    }
+
     private function applyCatalogAccountSettlement(
-        string $budgetAccountId,
-        ?string $catalogAccountId,
+        string $catalogAccountId,
         int $releaseReservedMicros,
         int $subSpentMicros,
         int $addSpentMicros,
     ): void {
-        $db = $this->db();
-        $accountsTable = SchemaTables::table('accounts', $db);
-
-        if ($catalogAccountId !== null && Str::isUuid($catalogAccountId)) {
-            $db->update(
-                "UPDATE {$accountsTable} SET ledger_reserved_micros = GREATEST(0, ledger_reserved_micros - ?), ledger_spent_micros = GREATEST(0, ledger_spent_micros - ? + ?), updated_at = clock_timestamp() WHERE id = ?",
-                [$releaseReservedMicros, $subSpentMicros, $addSpentMicros, $catalogAccountId],
-            );
-
+        if ($releaseReservedMicros === 0 && $subSpentMicros === 0 && $addSpentMicros === 0) {
             return;
         }
 
+        $db = $this->db();
+        $accountsTable = SchemaTables::table('accounts', $db);
+
         $db->update(
-            "UPDATE {$accountsTable} SET ledger_reserved_micros = GREATEST(0, ledger_reserved_micros - ?), ledger_spent_micros = GREATEST(0, ledger_spent_micros - ? + ?), updated_at = clock_timestamp() WHERE budget_account_id = ?",
-            [$releaseReservedMicros, $subSpentMicros, $addSpentMicros, $budgetAccountId],
+            "UPDATE {$accountsTable} SET ledger_reserved_micros = GREATEST(0, ledger_reserved_micros - ?), ledger_spent_micros = GREATEST(0, ledger_spent_micros - ? + ?), updated_at = clock_timestamp() WHERE id = ?",
+            [$releaseReservedMicros, $subSpentMicros, $addSpentMicros, $catalogAccountId],
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function decodeSnapshotMeta(string $json): array
+    {
+        try {
+            $decoded = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return [];
+        }
+
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $meta */
+        $meta = [];
+        foreach ($decoded as $key => $value) {
+            if (is_string($key)) {
+                $meta[$key] = $value;
+            }
+        }
+
+        return $meta;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private static function snapshotCatalogAccountId(array $meta): ?string
+    {
+        $id = $meta['catalog_account_id'] ?? null;
+
+        return is_string($id) && Str::isUuid($id) ? $id : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     * @return numeric-string|null
+     */
+    private static function snapshotFxRate(array $meta): ?string
+    {
+        $raw = $meta['usd_to_rub_rate'] ?? null;
+
+        return is_string($raw) ? UsdCurrencyConverter::parseRateString($raw) : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private static function snapshotReservedUsdMicros(array $meta): ?int
+    {
+        $raw = $meta['reserved_usd_micros'] ?? null;
+
+        return is_int($raw) && $raw >= 0 ? $raw : null;
+    }
+
+    /**
+     * @param  numeric-string  $amount
+     * @param  numeric-string|null  $fxRate
+     */
+    private static function toCatalogUsdMicros(string $amount, string $currency, ?string $fxRate, bool $ceil): int
+    {
+        $normalized = FinancialAmount::normalize($amount);
+        if (bccomp($normalized, '0', 8) === 0) {
+            return 0;
+        }
+
+        $micros = UsdCurrencyConverter::toUsdMicros($normalized, $currency, $fxRate ?? '', ceil: $ceil);
+        if ($micros === null) {
+            throw new OperationDenied('unsupported_currency_conversion');
+        }
+        if (bccomp($micros, (string) PHP_INT_MAX, 0) > 0) {
+            throw new OverflowException('Converted microUSD amount exceeds 64-bit integer range.');
+        }
+
+        return (int) $micros;
+    }
+
+    private static function billingModeSql(string $accountsTable, string $requestAlias, string $reservationAlias): string
+    {
+        $catalogIdExpr = "COALESCE(NULLIF({$requestAlias}.context_json->>'catalog_account_id', ''), NULLIF({$reservationAlias}.pricing_snapshot->>'catalog_account_id', ''))";
+
+        return "COALESCE(
+            NULLIF({$requestAlias}.context_json->>'billing_mode', ''),
+            NULLIF({$requestAlias}.context_json->'options'->>'billing_mode', ''),
+            (
+                SELECT a.billing_mode
+                FROM {$accountsTable} a
+                WHERE {$catalogIdExpr} ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+                  AND a.id = ({$catalogIdExpr})::uuid
+                LIMIT 1
+            )
+        )";
     }
 
     /**

@@ -34,13 +34,15 @@ final readonly class GeminiWireCodec implements ProviderWireCodec
             requireExplicitForInteractions: true,
         );
 
+        $resolvedOrigin = $origin !== '' ? $origin : 'https://generativelanguage.googleapis.com';
+
         if ($surface === 'interactions') {
             $plan->generation?->capabilities?->assertContext($plan->context, 'interactions');
 
-            return (new GeminiInteractionsClient($origin, $this->wireOptions))->compileGeneration($plan, $origin);
+            return (new GeminiInteractionsClient($resolvedOrigin, $this->wireOptions))->compileGeneration($plan, $resolvedOrigin);
         }
 
-        return (new GeminiGenerateContentClient($origin, $this->wireOptions))->compile($plan);
+        return (new GeminiGenerateContentClient($resolvedOrigin, $this->wireOptions))->compile($plan);
     }
 
     #[Override]

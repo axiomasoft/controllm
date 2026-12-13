@@ -46,6 +46,7 @@ final readonly class TrackingUsageSource implements UsageSource
                 thinkingTokens: $row['thinking_tokens'],
                 cacheWrite30mTokens: $row['cache_write_30m_tokens'],
                 cacheWrite12hTokens: $row['cache_write_12h_tokens'],
+                billingMode: $row['billing_mode'],
             ),
             $this->calls->usageByAxes(from: $query->from, to: $query->to, axes: $query->axes(), currency: $query->currency),
         );

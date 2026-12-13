@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace ControLlm\Infrastructure\Repositories\Async;
 
 use ControLlm\Configuration\ControLlmOptions;
+use ControLlm\Contracts\Async\AsyncOperationWake;
 use ControLlm\Contracts\Settings\RoutingSettingsProvider;
 use ControLlm\Database\SchemaTables;
 use ControLlm\Domain\Dto\Async\AsyncOperationAck;
 use ControLlm\Domain\Enums\AsyncOperationStatus;
+use ControLlm\Errors\WebhookBufferUnavailableException;
 use ControLlm\Infrastructure\Config\ConfigRoutingSettingsProvider;
 use ControLlm\Infrastructure\Repositories\Request\ProviderRow;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
@@ -32,6 +34,7 @@ final readonly class AsyncOperationRepository
         private ControLlmOptions $options = new ControLlmOptions,
         private ?RoutingSettingsProvider $routingSettings = null,
         private ?CacheFactory $cacheFactory = null,
+        private ?AsyncOperationWake $wake = null,
     ) {}
 
     public function create(string $physical, string $connection, string $hash, ?string $file, int $maxWait): void
@@ -127,36 +130,86 @@ final readonly class AsyncOperationRepository
         );
     }
 
-    public function observe(string $physical, ?AsyncOperationAck $ack, ?int $httpStatus, int $delay, ?string $error = null): void
-    {
+    public function observe(
+        string $physical,
+        ?AsyncOperationAck $ack,
+        ?int $httpStatus,
+        int $delay,
+        ?string $error = null,
+        bool $allowTerminalBackoff = false,
+    ): void {
         $db = $this->db();
         $table = SchemaTables::table('async_operations', $db);
-        $status = $ack?->status->value;
+        $terminalValues = '{'.implode(',', AsyncOperationStatus::terminalValues()).'}';
+        $terminalBackoff = $allowTerminalBackoff || in_array($error, ['terminal_receipt_unavailable', 'result_unavailable'], true);
 
+        if ($ack !== null) {
+            $status = $ack->status->value;
+            $db->update(
+                "UPDATE {$table}
+                 SET remote_job_id = coalesce(remote_job_id, ?::text),
+                     remote_status = CASE WHEN remote_status::text = ANY(?::text[]) THEN remote_status ELSE coalesce(?, remote_status) END,
+                     poll_attempts = poll_attempts + 1,
+                     next_poll_at = CASE WHEN (remote_status::text = ANY(?::text[])) AND NOT ?::boolean THEN next_poll_at ELSE clock_timestamp() + make_interval(secs => ?) END,
+                     last_http_status = ?,
+                     last_error_code = ?,
+                     updated_at = clock_timestamp()
+                 WHERE physical_call_id = ?
+                   AND (?::text IS NULL OR remote_job_id IS NULL OR remote_job_id = ?::text)
+                   AND (NOT (remote_status::text = ANY(?::text[])) OR remote_status = ? OR ?::boolean)",
+                [
+                    $ack->jobId,
+                    $terminalValues,
+                    $status,
+                    $terminalValues,
+                    $terminalBackoff,
+                    $delay,
+                    $httpStatus,
+                    $error,
+                    $physical,
+                    $ack->jobId,
+                    $ack->jobId,
+                    $terminalValues,
+                    $status,
+                    $terminalBackoff,
+                ],
+            );
+
+            $this->consumePendingWebhook($physical, $ack->jobId);
+
+            return;
+        }
+
+        if ($terminalBackoff) {
+            $db->update(
+                "UPDATE {$table} SET poll_attempts=poll_attempts+1,next_poll_at=clock_timestamp()+make_interval(secs => ?),
+                 last_http_status=?,last_error_code=?,updated_at=clock_timestamp()
+                 WHERE physical_call_id=?",
+                [
+                    $delay,
+                    $httpStatus,
+                    $error,
+                    $physical,
+                ],
+            );
+
+            return;
+        }
+
+        // Non-terminal error (ack === null): never overwrite next_poll_at or error metadata on an already-terminal row
+        // (e.g., when a terminal webhook raced with an in-flight submit()/poll() failure).
         $db->update(
-            "UPDATE {$table} SET remote_job_id=coalesce(remote_job_id,?::text),remote_status=coalesce(?,remote_status),
-             poll_attempts=poll_attempts+1,next_poll_at=clock_timestamp()+make_interval(secs => ?),
+            "UPDATE {$table} SET poll_attempts=poll_attempts+1,next_poll_at=clock_timestamp()+make_interval(secs => ?),
              last_http_status=?,last_error_code=?,updated_at=clock_timestamp()
-             WHERE physical_call_id=? AND (?::text IS NULL OR remote_job_id IS NULL OR remote_job_id=?::text)
-                 AND (NOT (remote_status::text = ANY(?::text[])) OR ?::text IS NULL OR remote_status=?)",
+             WHERE physical_call_id=? AND NOT (remote_status::text = ANY(?::text[]))",
             [
-                $ack?->jobId,
-                $status,
                 $delay,
                 $httpStatus,
                 $error,
                 $physical,
-                $ack?->jobId,
-                $ack?->jobId,
-                '{'.implode(',', AsyncOperationStatus::terminalValues()).'}',
-                $status,
-                $status,
+                $terminalValues,
             ],
         );
-
-        if ($ack !== null) {
-            $this->consumePendingWebhook($physical, $ack->jobId);
-        }
     }
 
     /**
@@ -164,6 +217,8 @@ final readonly class AsyncOperationRepository
      * event deduplication and terminal status immutability.
      *
      * @return array{outcome: 'ignored'|'duplicate'|'buffered'|'updated', physical_call_id: ?string}
+     *
+     * @throws WebhookBufferUnavailableException When an early webhook cannot be durably buffered in cache
      */
     public function recordWebhook(string $connectionId, string $remoteJobId, string $eventId, AsyncOperationStatus $status): array
     {
@@ -273,7 +328,11 @@ final readonly class AsyncOperationRepository
         return array_values(array_unique($normalized));
     }
 
-    /** @return array{outcome: 'duplicate'|'buffered', physical_call_id: null} */
+    /**
+     * @return array{outcome: 'duplicate'|'buffered', physical_call_id: null}
+     *
+     * @throws WebhookBufferUnavailableException
+     */
     private function bufferPendingWebhook(
         string $connectionId,
         string $remoteJobId,
@@ -282,36 +341,51 @@ final readonly class AsyncOperationRepository
     ): array {
         $cache = $this->cacheStore();
         if ($cache === null) {
-            return ['outcome' => 'buffered', 'physical_call_id' => null];
+            throw new WebhookBufferUnavailableException('Pending webhook buffer cache store is not configured or unavailable.');
         }
 
         $key = $this->pendingWebhookCacheKey($connectionId, $remoteJobId);
-        $rawExisting = $cache->get($key);
-        $existing = is_array($rawExisting) ? $rawExisting : [];
-        $rawEventIds = $existing['event_ids'] ?? null;
-        $eventIds = is_array($rawEventIds)
-            ? array_values(array_unique(array_map('strtolower', array_filter($rawEventIds, 'is_string'))))
-            : [];
 
-        if (in_array($normalizedEventId, $eventIds, true)) {
-            return ['outcome' => 'duplicate', 'physical_call_id' => null];
+        try {
+            $rawExisting = $cache->get($key);
+            $existing = is_array($rawExisting) ? $rawExisting : [];
+            $rawEventIds = $existing['event_ids'] ?? null;
+            $eventIds = is_array($rawEventIds)
+                ? array_values(array_unique(array_map('strtolower', array_filter($rawEventIds, 'is_string'))))
+                : [];
+
+            if (in_array($normalizedEventId, $eventIds, true)) {
+                return ['outcome' => 'duplicate', 'physical_call_id' => null];
+            }
+
+            $eventIds[] = $normalizedEventId;
+            $rawStatus = $existing['status'] ?? null;
+            $existingStatus = is_string($rawStatus) ? AsyncOperationStatus::tryFrom($rawStatus) : null;
+            $nextStatus = ($existingStatus !== null && $existingStatus->isTerminal()) ? $existingStatus->value : $status->value;
+            $rawReceivedAt = $existing['received_at'] ?? null;
+            $receivedAt = is_string($rawReceivedAt)
+                ? $rawReceivedAt
+                : gmdate('Y-m-d\TH:i:s.u\Z');
+
+            $stored = $cache->put($key, [
+                'status' => $nextStatus,
+                'event_ids' => $eventIds,
+                'last_event_id' => $normalizedEventId,
+                'received_at' => $receivedAt,
+            ], self::PENDING_WEBHOOK_TTL_SECONDS);
+
+            if (! $stored) {
+                throw new WebhookBufferUnavailableException('Failed to persist pending webhook in buffer cache store.');
+            }
+        } catch (WebhookBufferUnavailableException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            throw new WebhookBufferUnavailableException(
+                'Pending webhook buffer cache store failed: '.$exception->getMessage(),
+                0,
+                $exception,
+            );
         }
-
-        $eventIds[] = $normalizedEventId;
-        $rawStatus = $existing['status'] ?? null;
-        $existingStatus = is_string($rawStatus) ? AsyncOperationStatus::tryFrom($rawStatus) : null;
-        $nextStatus = ($existingStatus !== null && $existingStatus->isTerminal()) ? $existingStatus->value : $status->value;
-        $rawReceivedAt = $existing['received_at'] ?? null;
-        $receivedAt = is_string($rawReceivedAt)
-            ? $rawReceivedAt
-            : gmdate('Y-m-d\TH:i:s.u\Z');
-
-        $cache->put($key, [
-            'status' => $nextStatus,
-            'event_ids' => $eventIds,
-            'last_event_id' => $normalizedEventId,
-            'received_at' => $receivedAt,
-        ], self::PENDING_WEBHOOK_TTL_SECONDS);
 
         return ['outcome' => 'buffered', 'physical_call_id' => null];
     }
@@ -336,8 +410,9 @@ final readonly class AsyncOperationRepository
 
         $connectionId = $meta->string('connection_id');
         $key = $this->pendingWebhookCacheKey($connectionId, $remoteJobId);
+        $store = $cache->getStore();
 
-        $consume = function () use ($db, $table, $cache, $physical, $remoteJobId, $key): void {
+        $consume = function () use ($db, $table, $cache, $store, $connectionId, $physical, $remoteJobId, $key): void {
             $pending = $cache->get($key);
             if (! is_array($pending)) {
                 return;
@@ -370,13 +445,19 @@ final readonly class AsyncOperationRepository
                     return false;
                 }
 
-                $seenIds = array_values(array_unique([...$this->seenEventIds($row), ...$pendingEventIds]));
+                $existingSeen = $this->seenEventIds($row);
+                $newEventIds = array_values(array_diff($pendingEventIds, $existingSeen));
+                if ($newEventIds === []) {
+                    return true;
+                }
+
+                $seenIds = array_values(array_unique([...$existingSeen, ...$pendingEventIds]));
                 $currentStatus = AsyncOperationStatus::tryFrom($row->string('remote_status'));
                 $nextStatus = ($currentStatus !== null && $currentStatus->isTerminal())
                     ? $currentStatus->value
                     : $pendingStatus->value;
 
-                $db->update(
+                $updated = $db->update(
                     "UPDATE {$table}
                      SET remote_status = ?,
                          next_poll_at = clock_timestamp(),
@@ -388,23 +469,67 @@ final readonly class AsyncOperationRepository
                     [$nextStatus, $receivedAt, $lastEventId, json_encode($seenIds, JSON_THROW_ON_ERROR), $physical],
                 );
 
-                return true;
+                if ($updated === 1) {
+                    $this->wake?->wakeForPhysicalCall($physical);
+
+                    return true;
+                }
+
+                return false;
+            };
+
+            $cleanupApplied = static function () use ($cache, $key, $pendingEventIds): void {
+                $current = $cache->get($key);
+                if (! is_array($current)) {
+                    return;
+                }
+                $currentEventIds = is_array($current['event_ids'] ?? null)
+                    ? array_values(array_unique(array_map('strtolower', array_filter($current['event_ids'], 'is_string'))))
+                    : [];
+                $remainingEventIds = array_values(array_diff($currentEventIds, $pendingEventIds));
+                if ($remainingEventIds === []) {
+                    $cache->forget($key);
+
+                    return;
+                }
+
+                $lastRemaining = end($remainingEventIds);
+                $cache->put($key, [
+                    'status' => $current['status'] ?? null,
+                    'event_ids' => $remainingEventIds,
+                    'last_event_id' => $lastRemaining,
+                    'received_at' => $current['received_at'] ?? gmdate('Y-m-d\TH:i:s.u\Z'),
+                ], self::PENDING_WEBHOOK_TTL_SECONDS);
             };
 
             if ($db->transactionLevel() > 0) {
                 if ($apply()) {
-                    $cache->forget($key);
+                    $lockKey = $this->pendingWebhookLockKey($connectionId, $remoteJobId);
+                    $db->afterCommit(static function () use ($store, $lockKey, $cleanupApplied): void {
+                        try {
+                            if ($store instanceof LockProvider) {
+                                $store->lock($lockKey, 5)->block(2, $cleanupApplied);
+                            } else {
+                                $cleanupApplied();
+                            }
+                        } catch (Throwable) {
+                            // Best-effort cleanup; webhook_event_ids guarantees idempotency if re-read.
+                        }
+                    });
                 }
 
                 return;
             }
 
             if ($db->transaction($apply)) {
-                $cache->forget($key);
+                try {
+                    $cleanupApplied();
+                } catch (Throwable) {
+                    // Best-effort cleanup; webhook_event_ids guarantees idempotency if re-read.
+                }
             }
         };
 
-        $store = $cache->getStore();
         if ($store instanceof LockProvider) {
             $store->lock($this->pendingWebhookLockKey($connectionId, $remoteJobId), 5)->block(2, $consume);
 

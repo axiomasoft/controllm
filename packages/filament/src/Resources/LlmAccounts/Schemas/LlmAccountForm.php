@@ -60,7 +60,7 @@ final class LlmAccountForm
                             ->label('Execution channel')
                             ->datalist(array_keys(self::EXECUTION_VIA))
                             ->default('direct_api')
-                            ->maxLength(64)
+                            ->maxLength(32)
                             ->required(),
                         TextInput::make('budget_account_id')
                             ->label('Budget account ID')
@@ -117,6 +117,7 @@ final class LlmAccountForm
                             ->label('Billing mode')
                             ->options(self::BILLING_MODES)
                             ->default('metered_api')
+                            ->live()
                             ->required(),
                         Select::make('billing_tier')
                             ->label('Billing tier')
@@ -157,13 +158,17 @@ final class LlmAccountForm
                             ->numeric()
                             ->integer()
                             ->minValue(1)
-                            ->nullable(),
+                            ->nullable()
+                            ->visible(static fn (Get $get): bool => $get('billing_mode') !== 'subscription_quota')
+                            ->dehydrated(static fn (Get $get): bool => $get('billing_mode') !== 'subscription_quota'),
                         TextInput::make('ten_min_spend_guard_micros')
                             ->label('10-minute spend guard (microUSD)')
                             ->numeric()
                             ->integer()
                             ->minValue(1)
-                            ->nullable(),
+                            ->nullable()
+                            ->visible(static fn (Get $get): bool => $get('billing_mode') !== 'subscription_quota')
+                            ->dehydrated(static fn (Get $get): bool => $get('billing_mode') !== 'subscription_quota'),
                         Toggle::make('locally_enabled')
                             ->label('Locally enabled')
                             ->default(true)

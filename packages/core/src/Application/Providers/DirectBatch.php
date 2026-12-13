@@ -28,6 +28,8 @@ final readonly class DirectBatch
 
     private bool $openAi;
 
+    private string $apiVersion;
+
     private string $path;
 
     public string $hash;
@@ -46,7 +48,18 @@ final readonly class DirectBatch
             || $first->authScheme !== ($this->openAi ? AuthHeaderScheme::Bearer : AuthHeaderScheme::XGoogApiKey)) {
             throw new InvalidArgumentException('Invalid direct batch context.');
         }
-        $this->path = $this->openAi ? '/v1/responses' : '/v1beta/models/'.$ctx->model.':generateContent';
+        if ($this->openAi) {
+            $this->apiVersion = 'v1';
+        } else {
+            if (! in_array($ctx->apiVersion, ['v1', 'v1beta'], true)) {
+                throw new InvalidArgumentException('Invalid Gemini batch apiVersion.');
+            }
+            if (GeminiGenerateContentClient::isGemini4($ctx->model) && $ctx->apiVersion !== 'v1') {
+                throw new InvalidArgumentException('Gemini 4 batch requires GA v1 endpoint.');
+            }
+            $this->apiVersion = $ctx->apiVersion;
+        }
+        $this->path = $this->openAi ? '/v1/responses' : '/'.$this->apiVersion.'/models/'.$ctx->model.':generateContent';
         $items = [];
         $bytes = 0;
         foreach ($requests as $request) {
@@ -104,7 +117,7 @@ final readonly class DirectBatch
             if ($inputFileId !== null) {
                 throw new InvalidArgumentException('Unexpected file in Gemini inline batch.');
             }
-            $endpoint = '/v1beta/models/'.$plan->context->model.':batchGenerateContent';
+            $endpoint = '/'.$this->apiVersion.'/models/'.$plan->context->model.':batchGenerateContent';
             $rows = [];
             foreach ($this->items as $key => $request) {
                 $rows[] = ['request' => CanonicalJson::decodeObject($request->body), 'metadata' => ['key' => $key]];
@@ -119,7 +132,7 @@ final readonly class DirectBatch
     {
         self::requireId($jobId, $this->openAi ? 'batch' : 'batches/');
 
-        return $this->wire($plan, OperationPurpose::Lookup, $jobId, ($this->openAi ? '/v1/batches/' : '/v1beta/').$jobId, '');
+        return $this->wire($plan, OperationPurpose::Lookup, $jobId, ($this->openAi ? '/v1/batches/' : '/'.$this->apiVersion.'/').$jobId, '');
     }
 
     public function download(ProviderOperationPlan $plan, string $fileId): ProviderWireRequest
@@ -185,9 +198,15 @@ final readonly class DirectBatch
                 $file = self::requireId($file, 'file');
                 $expected[] = $file;
                 if (isset($files[$file])) {
-                    foreach (explode("\n", rtrim($files[$file], "\r\n")) as $line) {
-                        $item = CanonicalJson::decodeObject($line);
-                        $this->accept($items, $item->custom_id ?? null, $item);
+                    $trimmedContent = rtrim($files[$file], "\r\n");
+                    if ($trimmedContent !== '') {
+                        foreach (explode("\n", $trimmedContent) as $line) {
+                            if (trim($line) === '') {
+                                continue;
+                            }
+                            $item = CanonicalJson::decodeObject($line);
+                            $this->accept($items, $item->custom_id ?? null, $item);
+                        }
                     }
                 }
             }

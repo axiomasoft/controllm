@@ -75,14 +75,28 @@ final class ProxymaPreparedTransport implements PreparedTransport
 
     private function sendPackage(): ProviderTransportOutcome
     {
-        if (Monotonic::nanoseconds() >= $this->latestStartNs || ! ($this->canStart)()) {
-            $proved = $this->verifyRefusedNotSent();
+        if (Monotonic::nanoseconds() > $this->latestStartNs || ! ($this->canStart)()) {
+            try {
+                $this->request->consume();
+            } catch (LogicException $exception) {
+                $proved = $this->verifyRefusedNotSent();
 
+                throw new DispatchWindowExpiredException(
+                    message: $exception->getMessage(),
+                    provedNotSent: $proved,
+                    transportAttemptId: $this->physicalCallId,
+                    evidenceCode: $proved ? 'dispatch_refused_not_sent' : 'dispatch_window_expired_unproven',
+                    previous: $exception,
+                );
+            }
+
+            // Self-consuming the single-use capability prior to invoking PhysicalTransport::sendOnce()
+            // proves that this attempt never entered the physical transport sink.
             throw new DispatchWindowExpiredException(
                 message: 'Authorized dispatch window expired before physical send.',
-                provedNotSent: $proved,
+                provedNotSent: true,
                 transportAttemptId: $this->physicalCallId,
-                evidenceCode: $proved ? 'dispatch_refused_not_sent' : 'dispatch_window_expired',
+                evidenceCode: $this->verifyRefusedNotSent() ? 'dispatch_refused_not_sent' : 'dispatch_window_expired_pre_socket',
             );
         }
 

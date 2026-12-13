@@ -11,6 +11,7 @@ use ControLlm\Errors\DispatchWindowExpiredException;
 use ControLlm\Errors\OperationDenied;
 use ControLlm\Infrastructure\Database\TransactionGuard;
 use ControLlm\Infrastructure\Time\Monotonic;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 use Override;
 use Packman\Attributes\Api;
@@ -31,6 +32,7 @@ final class DirectPreparedTransport implements PreparedTransport
         #[SensitiveParameter]
         private readonly string $apiKey,
         private readonly int $latestStartNs,
+        private readonly ?string $connection = null,
     ) {}
 
     #[Override]
@@ -42,7 +44,11 @@ final class DirectPreparedTransport implements PreparedTransport
 
         $this->consumed = true;
 
-        TransactionGuard::forbidActive('Provider HTTP I/O is forbidden inside an open database transaction.');
+        TransactionGuard::forbidActive(
+            operation: 'DirectPreparedTransport::sendOnce',
+            connection: DB::connection($this->connection),
+            message: 'Provider HTTP I/O is forbidden inside an open database transaction.',
+        );
 
         if ($wire->fingerprint !== $this->expectedFingerprint) {
             throw new OperationDenied('wire_fingerprint_mismatch');

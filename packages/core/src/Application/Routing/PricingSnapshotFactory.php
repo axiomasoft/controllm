@@ -9,6 +9,8 @@ use ControLlm\Application\Providers\GeminiGenerateContentClient;
 use ControLlm\Application\Providers\OpenAiResponsesClient;
 use ControLlm\Application\Providers\ProviderDriverRegistry;
 use ControLlm\Application\Schema\CanonicalJson;
+use ControLlm\Domain\Dto\Requests\CostMath;
+use ControLlm\Domain\Dto\Requests\FinancialAmount;
 use ControLlm\Domain\Dto\Requests\PinnedLlmContext;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
 use ControLlm\Domain\Dto\Routing\ResolvedExecutionTarget;
@@ -18,6 +20,7 @@ use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
 use ControLlm\Infrastructure\Eloquent\LlmRoutingPolicy;
+use InvalidArgumentException;
 use Packman\Attributes\Internal;
 
 /**
@@ -99,6 +102,7 @@ final readonly class PricingSnapshotFactory
     ): array {
         $pricingData = $target->effectivePricing();
 
+        $isDirectApi = $account->execution_via === 'direct_api' || $account->provider->transport_kind === 'direct_api';
         $rawServiceTier = $policy->getAttribute('service_tier');
         $serviceTier = is_string($rawServiceTier) && $rawServiceTier !== ''
             ? $rawServiceTier
@@ -110,12 +114,15 @@ final readonly class PricingSnapshotFactory
             $tierSupported = match ($configuredTier) {
                 'batch' => ($capabilities['supports_batch_api'] ?? false) === true,
                 'flex' => ($capabilities['supports_flex_tier'] ?? false) === true,
-                'bg_2h', 'bg_8h' => ($capabilities['supports_background_mode'] ?? false) === true,
+                'bg_2h', 'bg_8h' => ! $isDirectApi && ($capabilities['supports_background_mode'] ?? false) === true,
                 default => true,
             };
             if ($tierSupported) {
                 $serviceTier = $configuredTier;
             }
+        }
+        if ($isDirectApi && in_array($serviceTier, ['bg_2h', 'bg_8h'], true)) {
+            $serviceTier = 'standard';
         }
 
         $tierMultiplierKey = match ($serviceTier) {
@@ -159,38 +166,6 @@ final readonly class PricingSnapshotFactory
             }
         }
 
-        $externalDriver = $this->drivers?->findExternalDriver($account->provider->driver);
-        if ($externalDriver !== null) {
-            $customSnapshot = $externalDriver->buildPricingSnapshot($account, $pricingData, $serviceTier);
-            if ($customSnapshot !== null) {
-                return [$customSnapshot, 'none', $serviceTier];
-            }
-        }
-
-        if ($account->provider->transport_kind !== 'direct_api' && $account->billing_mode === 'subscription_quota') {
-            $driverName = $account->provider->driver;
-            $subscriptionPricing = new PricingSnapshot(
-                currency: 'USD',
-                version: $driverName.'/1',
-                purpose: OperationPurpose::Generate,
-                inputMaxTokens: 0,
-                outputMaxTokens: 0,
-                thinkingMaxTokens: 0,
-                thinkingIncludedInOutput: false,
-                inputPerMillion: 0,
-                outputPerMillion: 0,
-                thinkingPerMillion: 0,
-                fixedCharge: 0,
-                cacheCreateCharge: 0,
-                storageTokenHoursMax: 0,
-                storagePerTokenHour: 0,
-                boundEvidence: $driverName.':subscription_quota:strict',
-                validUntil: '9999-12-31T00:00:00Z',
-            );
-
-            return [$subscriptionPricing, 'none', $serviceTier];
-        }
-
         $maxOutputCap = $policy->max_output_tokens !== null
             ? min($policy->max_output_tokens, $model->max_output_tokens)
             : $model->max_output_tokens;
@@ -205,6 +180,51 @@ final readonly class PricingSnapshotFactory
                 || GeminiGenerateContentClient::isGemini4($model->model_key))) {
             $thinkingMaxTokens = $outputMaxTokens;
         }
+        $inputMaxTokens = max(0, $request->estimatedInputTokens);
+
+        $externalDriver = $this->drivers?->findExternalDriver($account->provider->driver);
+        if ($externalDriver !== null) {
+            $customSnapshot = $externalDriver->buildPricingSnapshot($account, $pricingData, $serviceTier);
+            if ($customSnapshot !== null) {
+                if ($account->billing_mode === 'subscription_quota') {
+                    $customSnapshot = $this->zeroMonetaryRates(
+                        snapshot: $customSnapshot,
+                        fallbackInputMaxTokens: $inputMaxTokens,
+                        fallbackOutputMaxTokens: $outputMaxTokens,
+                        fallbackThinkingMaxTokens: $thinkingMaxTokens,
+                    );
+                }
+
+                return [$customSnapshot, 'none', $serviceTier];
+            }
+        }
+
+        if ($account->billing_mode === 'subscription_quota') {
+            $driverName = $account->provider->driver;
+            $subscriptionPricing = new PricingSnapshot(
+                currency: 'USD',
+                version: $driverName.'/1',
+                purpose: OperationPurpose::Generate,
+                inputMaxTokens: $inputMaxTokens,
+                outputMaxTokens: $outputMaxTokens,
+                thinkingMaxTokens: $thinkingMaxTokens,
+                thinkingIncludedInOutput: $thinkingIncludedInOutput,
+                inputPerMillion: 0,
+                outputPerMillion: 0,
+                thinkingPerMillion: 0,
+                fixedCharge: 0,
+                cacheCreateCharge: 0,
+                storageTokenHoursMax: 0,
+                storagePerTokenHour: 0,
+                boundEvidence: $driverName.':subscription_quota:strict',
+                validUntil: '9999-12-31T00:00:00Z',
+                cachedInputPerMillion: 0,
+                schemaVersion: 2,
+                serviceTier: $serviceTier,
+            );
+
+            return [$subscriptionPricing, 'none', $serviceTier];
+        }
 
         $currency = is_string($pricingData['currency'] ?? null) && $pricingData['currency'] !== ''
             ? $pricingData['currency']
@@ -214,7 +234,7 @@ final readonly class PricingSnapshotFactory
             currency: $currency,
             version: 'catalog/2',
             purpose: OperationPurpose::Generate,
-            inputMaxTokens: $request->estimatedInputTokens,
+            inputMaxTokens: $inputMaxTokens,
             outputMaxTokens: $outputMaxTokens,
             thinkingMaxTokens: $thinkingMaxTokens,
             thinkingIncludedInOutput: $thinkingIncludedInOutput,
@@ -229,8 +249,8 @@ final readonly class PricingSnapshotFactory
             validUntil: $clock->addDay()->toIso8601String(),
             cachedInputPerMillion: $this->pricingInt($pricingData, 'cached_input_per_1m', $model->cachedInputPer1mMicros()),
             schemaVersion: 2,
-            cacheWrite30mPerMillion: $this->nullablePricingInt($pricingData, 'cache_write_30m_per_1m', $model->cacheWrite30mPer1mMicros()),
-            cacheWrite12hPerMillion: $this->nullablePricingInt($pricingData, 'cache_write_12h_per_1m', $model->cacheWrite12hPer1mMicros()),
+            cacheWrite30mPerMillion: $this->nullablePricingMicros($pricingData, 'cache_write_30m_per_1m', 'cache_write_30m_per_1m_usd', $model->cacheWrite30mPer1mMicros()),
+            cacheWrite12hPerMillion: $this->nullablePricingMicros($pricingData, 'cache_write_12h_per_1m', 'cache_write_12h_per_1m_usd', $model->cacheWrite12hPer1mMicros()),
             longContextThresholdTokens: $model->long_context_threshold_tokens,
             longContextInputMultiplier: is_string($pricingData['long_context_input_multiplier'] ?? null)
                 ? $pricingData['long_context_input_multiplier']
@@ -402,6 +422,43 @@ final readonly class PricingSnapshotFactory
         );
     }
 
+    private function zeroMonetaryRates(
+        PricingSnapshot $snapshot,
+        int $fallbackInputMaxTokens,
+        int $fallbackOutputMaxTokens,
+        int $fallbackThinkingMaxTokens,
+    ): PricingSnapshot {
+        return new PricingSnapshot(
+            currency: $snapshot->currency,
+            version: $snapshot->version,
+            purpose: $snapshot->purpose,
+            inputMaxTokens: $snapshot->inputMaxTokens > 0 ? $snapshot->inputMaxTokens : $fallbackInputMaxTokens,
+            outputMaxTokens: $snapshot->outputMaxTokens > 0 ? $snapshot->outputMaxTokens : $fallbackOutputMaxTokens,
+            thinkingMaxTokens: $snapshot->thinkingMaxTokens > 0 ? $snapshot->thinkingMaxTokens : $fallbackThinkingMaxTokens,
+            thinkingIncludedInOutput: $snapshot->thinkingIncludedInOutput,
+            inputPerMillion: 0,
+            outputPerMillion: 0,
+            thinkingPerMillion: 0,
+            fixedCharge: 0,
+            cacheCreateCharge: 0,
+            storageTokenHoursMax: 0,
+            storagePerTokenHour: 0,
+            boundEvidence: $snapshot->boundEvidence,
+            validUntil: $snapshot->validUntil,
+            cachedInputPerMillion: $snapshot->cachedInputPerMillion !== null ? 0 : null,
+            schemaVersion: $snapshot->schemaVersion,
+            cacheWrite30mPerMillion: $snapshot->cacheWrite30mPerMillion !== null ? 0 : null,
+            cacheWrite12hPerMillion: $snapshot->cacheWrite12hPerMillion !== null ? 0 : null,
+            longContextThresholdTokens: $snapshot->longContextThresholdTokens,
+            longContextInputMultiplier: $snapshot->longContextInputMultiplier,
+            longContextOutputMultiplier: $snapshot->longContextOutputMultiplier,
+            serviceTier: $snapshot->serviceTier,
+            tierMultiplier: $snapshot->tierMultiplier,
+            regionalMultiplier: $snapshot->regionalMultiplier,
+            plannedCacheTtl: $snapshot->plannedCacheTtl,
+        );
+    }
+
     /**
      * @param  array<string, mixed>  $pricingData
      */
@@ -412,19 +469,60 @@ final readonly class PricingSnapshotFactory
             return $val;
         }
 
+        if (is_string($val)) {
+            $trimmed = trim($val);
+            if ($trimmed !== '' && preg_match('/^-?\d+$/D', $trimmed) === 1 && is_numeric($trimmed)) {
+                if (bccomp($trimmed, (string) PHP_INT_MAX, 0) > 0 || bccomp($trimmed, (string) PHP_INT_MIN, 0) < 0) {
+                    throw new InvalidArgumentException("Pricing rate '{$key}' exceeds integer bounds.");
+                }
+
+                return (int) $trimmed;
+            }
+        }
+
         return is_numeric($val) ? (int) $val : $fallback;
     }
 
     /**
      * @param  array<string, mixed>  $pricingData
      */
-    private function nullablePricingInt(array $pricingData, string $key, ?int $fallback): ?int
+    private function nullablePricingMicros(array $pricingData, string $microsKey, string $usdKey, ?int $fallback): ?int
     {
-        $val = $pricingData[$key] ?? null;
+        $val = $pricingData[$microsKey] ?? null;
         if (is_int($val)) {
             return $val;
         }
+        if (is_string($val)) {
+            $trimmed = trim($val);
+            if ($trimmed !== '' && preg_match('/^-?\d+$/D', $trimmed) === 1 && is_numeric($trimmed)) {
+                if (bccomp($trimmed, (string) PHP_INT_MAX, 0) > 0 || bccomp($trimmed, (string) PHP_INT_MIN, 0) < 0) {
+                    throw new InvalidArgumentException("Pricing rate '{$microsKey}' exceeds integer bounds.");
+                }
 
-        return is_numeric($val) ? (int) $val : $fallback;
+                return (int) $trimmed;
+            }
+        }
+        if (is_numeric($val)) {
+            return (int) $val;
+        }
+
+        $usdVal = $pricingData[$usdKey] ?? null;
+        if (is_int($usdVal) || (is_float($usdVal) && is_finite($usdVal) && $usdVal >= 0.0) || (is_string($usdVal) && trim($usdVal) !== '')) {
+            $raw = is_float($usdVal)
+                ? rtrim(rtrim(sprintf('%.8F', $usdVal), '0'), '.')
+                : trim((string) $usdVal);
+            if ($raw === '' || $raw === '-0') {
+                $raw = '0';
+            }
+
+            $normalized = FinancialAmount::normalize($raw);
+            if (bccomp($normalized, '1000000.00000000', 8) > 0) {
+                throw new InvalidArgumentException("Pricing rate '{$usdKey}' exceeds maximum supported microUSD bound.");
+            }
+
+            return CostMath::usdStringToMicros($normalized);
+        }
+
+        return $fallback;
     }
 }

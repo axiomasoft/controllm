@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\ProxymaBridge\Laravel;
 
 use ControLlm\Contracts\Billing\OpenAiCostsTransport;
+use ControLlm\Infrastructure\Transport\DirectOpenAiCostsTransport;
 use ControLlm\ProxymaBridge\Billing\ProxymaOpenAiCostsTransport;
 use ControLlm\ProxymaBridge\Plugins\ControLlmProxymaPlugin;
 use ControLlm\ProxymaBridge\Policy\ProxymaPolicyFilter;
@@ -56,11 +57,15 @@ final class ControLlmProxymaBridgeServiceProvider extends ServiceProvider
         );
 
         if ($this->app->bound(OutboundClient::class)) {
-            $this->app->bind(
+            $factory = static fn (Application $app): OpenAiCostsTransport => new ProxymaOpenAiCostsTransport(
+                $app->make(OutboundClient::class),
+            );
+            $this->app->bindIf(OpenAiCostsTransport::class, $factory);
+            $this->app->extend(
                 OpenAiCostsTransport::class,
-                static fn (Application $app): OpenAiCostsTransport => new ProxymaOpenAiCostsTransport(
-                    $app->make(OutboundClient::class),
-                ),
+                static fn (mixed $resolved, Application $app): OpenAiCostsTransport => $resolved instanceof DirectOpenAiCostsTransport || ! $resolved instanceof OpenAiCostsTransport
+                    ? $factory($app)
+                    : $resolved,
             );
         }
     }

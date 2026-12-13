@@ -6,9 +6,11 @@ namespace ControLlm\Application\Billing;
 
 use Carbon\CarbonImmutable;
 use ControLlm\Configuration\ControLlmOptions;
+use ControLlm\Contracts\Settings\RoutingSettingsProvider;
 use ControLlm\Database\SchemaTables;
 use ControLlm\Domain\Dto\Requests\CostMath;
 use ControLlm\Domain\Dto\Requests\FinancialAmount;
+use ControLlm\Errors\CurrencyConversionUnavailableException;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +24,8 @@ final readonly class AccountSpendWindowReader
 {
     public function __construct(
         private ControLlmOptions $options = new ControLlmOptions,
+        private ?RoutingSettingsProvider $settings = null,
+        private BudgetGuardPolicy $budgetPolicy = new BudgetGuardPolicy,
     ) {}
 
     /**
@@ -47,39 +51,68 @@ final readonly class AccountSpendWindowReader
      */
     public function accountRemainingMicros(LlmAccount $account): ?string
     {
-        if ($account->credit_deposited_micros === null) {
+        if ($account->billing_mode === 'subscription_quota' || $account->credit_deposited_micros === null) {
             return null;
         }
 
         $db = $this->db();
         $periodsTable = SchemaTables::table('budget_periods', $db);
         $callsTable = SchemaTables::table('provider_calls', $db);
+        $requestsTable = SchemaTables::table('provider_requests', $db);
         $reservationsTable = SchemaTables::table('budget_reservations', $db);
+        $accountsTable = SchemaTables::table('accounts', $db);
+        $subBillingModeExpr = self::billingModeSql($accountsTable, 'q', 'r');
 
         $deposited = (string) $account->credit_deposited_micros;
         $ledgerSpent = (string) $account->ledger_spent_micros;
         $reportedSpent = (string) ($account->provider_reported_spent_micros ?? 0);
         $ledgerReserved = (string) $account->ledger_reserved_micros;
 
-        $periodRow = $db->selectOne(
-            "SELECT COALESCE(SUM(spent), 0)::numeric(24,8) AS spent, COALESCE(SUM(reserved), 0)::numeric(24,8) AS reserved
-             FROM {$periodsTable} WHERE account_id = ?",
-            [$account->budget_account_id],
+        $periodRows = $db->select(
+            "SELECT p.currency,
+                    GREATEST(0, COALESCE(SUM(p.spent), 0) - COALESCE((
+                        SELECT SUM(COALESCE(r.settled_amount, 0))
+                        FROM {$callsTable} c
+                        JOIN {$requestsTable} q ON q.logical_request_id = c.logical_request_id
+                        JOIN {$reservationsTable} r ON r.id = c.reservation_id
+                        JOIN {$periodsTable} p2 ON p2.id = r.period_id
+                        WHERE p2.account_id = ? AND p2.currency = p.currency
+                          AND r.state = 'settled'
+                          AND ({$subBillingModeExpr}) = 'subscription_quota'
+                    ), 0))::numeric(24,8) AS spent,
+                    GREATEST(0, COALESCE(SUM(p.reserved), 0) - COALESCE((
+                        SELECT SUM(r.upper_bound)
+                        FROM {$callsTable} c
+                        JOIN {$requestsTable} q ON q.logical_request_id = c.logical_request_id
+                        JOIN {$reservationsTable} r ON r.id = c.reservation_id
+                        JOIN {$periodsTable} p2 ON p2.id = r.period_id
+                        WHERE p2.account_id = ? AND p2.currency = p.currency
+                          AND r.state = 'reserved'
+                          AND ({$subBillingModeExpr}) = 'subscription_quota'
+                    ), 0))::numeric(24,8) AS reserved
+             FROM {$periodsTable} p
+             WHERE p.account_id = ?
+             GROUP BY p.currency",
+            [$account->budget_account_id, $account->budget_account_id, $account->budget_account_id],
         );
 
-        $periodSpent = $this->rowAmountMicros($periodRow, 'spent');
-        $periodReserved = $this->rowAmountMicros($periodRow, 'reserved');
+        $periodSpent = $this->rowsAmountToUsdMicros($periodRows, 'spent', ceil: false);
+        $periodReserved = $this->rowsAmountToUsdMicros($periodRows, 'reserved', ceil: true);
 
-        $openReservedRow = $db->selectOne(
-            "SELECT COALESCE(SUM(r.upper_bound), 0)::numeric(24,8) AS amount
+        $openReservedRows = $db->select(
+            "SELECT p.currency, COALESCE(SUM(r.upper_bound), 0)::numeric(24,8) AS amount
              FROM {$callsTable} c
+             JOIN {$requestsTable} q ON q.logical_request_id = c.logical_request_id
              JOIN {$reservationsTable} r ON r.id = c.reservation_id
+             JOIN {$periodsTable} p ON p.id = r.period_id
              WHERE c.account_id = ?
                AND r.state = 'reserved'
-               AND c.outcome IS DISTINCT FROM 'not_sent'",
+               AND c.outcome IS DISTINCT FROM 'not_sent'
+               AND ({$subBillingModeExpr}) IS DISTINCT FROM 'subscription_quota'
+             GROUP BY p.currency",
             [$account->budget_account_id],
         );
-        $openReserved = $this->rowAmountMicros($openReservedRow, 'amount');
+        $openReserved = $this->rowsAmountToUsdMicros($openReservedRows, 'amount', ceil: true);
 
         $spent = self::maxNumeric($ledgerSpent, $reportedSpent, $periodSpent);
         $reserved = self::maxNumeric($ledgerReserved, $periodReserved, $openReserved);
@@ -172,6 +205,8 @@ final readonly class AccountSpendWindowReader
         $callsTable = SchemaTables::table('provider_calls', $db);
         $reservationsTable = SchemaTables::table('budget_reservations', $db);
         $periodsTable = SchemaTables::table('budget_periods', $db);
+        $accountsTable = SchemaTables::table('accounts', $db);
+        $billingModeSql = self::billingModeSql($accountsTable, 'q', 'r');
 
         $rows = $db->select(<<<SQL
             SELECT p.account_id, p.currency, COALESCE(SUM(r.upper_bound), 0)::numeric(24,8) AS amount
@@ -181,6 +216,7 @@ final readonly class AccountSpendWindowReader
             JOIN {$periodsTable} p ON p.id = r.period_id
             WHERE r.state = 'reserved'
               AND q.state IN ('unknown', 'abandoned_unknown')
+              AND ({$billingModeSql}) IS DISTINCT FROM 'subscription_quota'
             GROUP BY p.account_id, p.currency
             ORDER BY p.account_id, p.currency
         SQL);
@@ -190,14 +226,14 @@ final readonly class AccountSpendWindowReader
             if (! is_object($row) || ! is_string($row->account_id ?? null) || ! is_string($row->currency ?? null)) {
                 continue;
             }
-            $usd = isset($row->amount) && is_string($row->amount)
+            $native = isset($row->amount) && is_string($row->amount)
                 ? FinancialAmount::normalize($row->amount)
                 : '0.00000000';
 
             $result[] = [
                 'account_id' => $row->account_id,
                 'currency' => $row->currency,
-                'amount_micros' => (string) CostMath::usdStringToMicros($usd),
+                'amount_micros' => CostMath::divideCeilStr(bcmul($native, '1000000', 8), '1'),
             ];
         }
 
@@ -212,19 +248,7 @@ final readonly class AccountSpendWindowReader
      */
     public static function normalizeAmountToUsd(string $amount, string $currency, float $usdToRubRate): ?string
     {
-        $normalized = FinancialAmount::normalize($amount);
-        if ($currency === 'USD') {
-            return $normalized;
-        }
-        if ($currency === 'RUB' && is_finite($usdToRubRate) && $usdToRubRate > 0.0) {
-            $encoded = json_encode($usdToRubRate, JSON_PRESERVE_ZERO_FRACTION);
-            $rateStr = is_string($encoded) ? FinancialAmount::normalize($encoded) : '0.00000000';
-            if (bccomp($rateStr, '0', 8) > 0) {
-                return FinancialAmount::normalize(bcdiv($normalized, $rateStr, 8));
-            }
-        }
-
-        return null;
+        return UsdCurrencyConverter::toUsdDecimal($amount, $currency, $usdToRubRate);
     }
 
     /**
@@ -237,20 +261,28 @@ final readonly class AccountSpendWindowReader
         $db = $this->db();
         $callScopesTable = SchemaTables::table('call_scopes', $db);
         $callsTable = SchemaTables::table('provider_calls', $db);
+        $requestsTable = SchemaTables::table('provider_requests', $db);
         $reservationsTable = SchemaTables::table('budget_reservations', $db);
+        $periodsTable = SchemaTables::table('budget_periods', $db);
+        $accountsTable = SchemaTables::table('accounts', $db);
+        $billingModeSql = self::billingModeSql($accountsTable, 'q', 'r');
 
-        $row = $db->selectOne(<<<SQL
-            SELECT COALESCE(SUM(
-                COALESCE(c.cost_actual, CASE WHEN r.state = 'reserved' THEN r.upper_bound ELSE COALESCE(r.settled_amount, 0) END)
-            ), 0)::numeric(24,8) AS amount
+        $rows = $db->select(<<<SQL
+            SELECT p.currency,
+                   COALESCE(SUM(CASE WHEN c.cost_actual IS NOT NULL OR r.state <> 'reserved' THEN COALESCE(c.cost_actual, r.settled_amount, 0) ELSE 0 END), 0)::numeric(24,8) AS settled_amount,
+                   COALESCE(SUM(CASE WHEN c.cost_actual IS NULL AND r.state = 'reserved' THEN r.upper_bound ELSE 0 END), 0)::numeric(24,8) AS reserved_amount
             FROM {$callScopesTable} s
             JOIN {$callsTable} c ON c.physical_call_id = s.physical_call_id
+            JOIN {$requestsTable} q ON q.logical_request_id = c.logical_request_id
             JOIN {$reservationsTable} r ON r.id = c.reservation_id
+            JOIN {$periodsTable} p ON p.id = r.period_id
             WHERE s.spend_scope_key = ?
               AND c.outcome IS DISTINCT FROM 'not_sent'
+              AND ({$billingModeSql}) IS DISTINCT FROM 'subscription_quota'
+            GROUP BY p.currency
         SQL, [$spendScopeKey]);
 
-        return $this->rowAmountMicros($row, 'amount');
+        return $this->rowsMixedAmountsToUsdMicros($rows);
     }
 
     /**
@@ -260,26 +292,34 @@ final readonly class AccountSpendWindowReader
     {
         $db = $this->db();
         $callsTable = SchemaTables::table('provider_calls', $db);
+        $requestsTable = SchemaTables::table('provider_requests', $db);
         $reservationsTable = SchemaTables::table('budget_reservations', $db);
+        $periodsTable = SchemaTables::table('budget_periods', $db);
+        $accountsTable = SchemaTables::table('accounts', $db);
+        $billingModeSql = self::billingModeSql($accountsTable, 'q', 'r');
         $startOp = $inclusiveStart ? '>=' : '>';
 
-        $row = $db->selectOne(<<<SQL
-            SELECT COALESCE(SUM(
-                COALESCE(c.cost_actual, CASE WHEN r.state = 'reserved' THEN r.upper_bound ELSE COALESCE(r.settled_amount, 0) END)
-            ), 0)::numeric(24,8) AS amount
+        $rows = $db->select(<<<SQL
+            SELECT p.currency,
+                   COALESCE(SUM(CASE WHEN c.cost_actual IS NOT NULL OR r.state <> 'reserved' THEN COALESCE(c.cost_actual, r.settled_amount, 0) ELSE 0 END), 0)::numeric(24,8) AS settled_amount,
+                   COALESCE(SUM(CASE WHEN c.cost_actual IS NULL AND r.state = 'reserved' THEN r.upper_bound ELSE 0 END), 0)::numeric(24,8) AS reserved_amount
             FROM {$callsTable} c
+            JOIN {$requestsTable} q ON q.logical_request_id = c.logical_request_id
             JOIN {$reservationsTable} r ON r.id = c.reservation_id
+            JOIN {$periodsTable} p ON p.id = r.period_id
             WHERE c.account_id = ?
               AND COALESCE(c.sent_at, c.send_claimed_at) {$startOp} ?::timestamptz
               AND COALESCE(c.sent_at, c.send_claimed_at) <= ?::timestamptz
               AND c.outcome IS DISTINCT FROM 'not_sent'
+              AND ({$billingModeSql}) IS DISTINCT FROM 'subscription_quota'
+            GROUP BY p.currency
         SQL, [
             $budgetAccountId,
             $from->format('Y-m-d H:i:s.uP'),
             $to->format('Y-m-d H:i:s.uP'),
         ]);
 
-        return $this->rowAmountMicros($row, 'amount');
+        return $this->rowsMixedAmountsToUsdMicros($rows);
     }
 
     /**
@@ -289,19 +329,27 @@ final readonly class AccountSpendWindowReader
     {
         $db = $this->db();
         $callsTable = SchemaTables::table('provider_calls', $db);
+        $requestsTable = SchemaTables::table('provider_requests', $db);
         $reservationsTable = SchemaTables::table('budget_reservations', $db);
+        $periodsTable = SchemaTables::table('budget_periods', $db);
+        $accountsTable = SchemaTables::table('accounts', $db);
+        $billingModeSql = self::billingModeSql($accountsTable, 'q', 'r');
 
-        $row = $db->selectOne(<<<SQL
-            SELECT COALESCE(SUM(r.upper_bound), 0)::numeric(24,8) AS amount
+        $rows = $db->select(<<<SQL
+            SELECT p.currency, COALESCE(SUM(r.upper_bound), 0)::numeric(24,8) AS amount
             FROM {$callsTable} c
+            JOIN {$requestsTable} q ON q.logical_request_id = c.logical_request_id
             JOIN {$reservationsTable} r ON r.id = c.reservation_id
+            JOIN {$periodsTable} p ON p.id = r.period_id
             WHERE c.account_id = ?
               AND COALESCE(c.sent_at, c.send_claimed_at) IS NULL
               AND r.state = 'reserved'
               AND c.outcome IS DISTINCT FROM 'not_sent'
+              AND ({$billingModeSql}) IS DISTINCT FROM 'subscription_quota'
+            GROUP BY p.currency
         SQL, [$budgetAccountId]);
 
-        return $this->rowAmountMicros($row, 'amount');
+        return $this->rowsAmountToUsdMicros($rows, 'amount', ceil: true);
     }
 
     /**
@@ -311,11 +359,16 @@ final readonly class AccountSpendWindowReader
     {
         $db = $this->db();
         $callsTable = SchemaTables::table('provider_calls', $db);
+        $requestsTable = SchemaTables::table('provider_requests', $db);
         $reservationsTable = SchemaTables::table('budget_reservations', $db);
+        $periodsTable = SchemaTables::table('budget_periods', $db);
+        $accountsTable = SchemaTables::table('accounts', $db);
+        $billingModeSql = self::billingModeSql($accountsTable, 'q', 'r');
 
-        $amountExpr = $settledOnly
-            ? 'COALESCE(c.cost_actual, r.settled_amount, 0)'
-            : "COALESCE(c.cost_actual, CASE WHEN r.state = 'reserved' THEN r.upper_bound ELSE COALESCE(r.settled_amount, 0) END)";
+        $selectExpr = $settledOnly
+            ? 'COALESCE(SUM(COALESCE(c.cost_actual, r.settled_amount, 0)), 0)::numeric(24,8) AS settled_amount, 0::numeric(24,8) AS reserved_amount'
+            : "COALESCE(SUM(CASE WHEN c.cost_actual IS NOT NULL OR r.state <> 'reserved' THEN COALESCE(c.cost_actual, r.settled_amount, 0) ELSE 0 END), 0)::numeric(24,8) AS settled_amount,
+               COALESCE(SUM(CASE WHEN c.cost_actual IS NULL AND r.state = 'reserved' THEN r.upper_bound ELSE 0 END), 0)::numeric(24,8) AS reserved_amount";
 
         $timeClause = $settledOnly
             ? 'COALESCE(c.sent_at, c.send_claimed_at) >= ?::timestamptz
@@ -325,11 +378,14 @@ final readonly class AccountSpendWindowReader
                  AND COALESCE(c.sent_at, c.send_claimed_at) <= ?::timestamptz)
                 OR (COALESCE(c.sent_at, c.send_claimed_at) IS NULL AND r.state = \'reserved\'))';
 
-        $sql = "SELECT COALESCE(SUM({$amountExpr}), 0)::numeric(24,8) AS amount
+        $sql = "SELECT p.currency, {$selectExpr}
                 FROM {$callsTable} c
+                JOIN {$requestsTable} q ON q.logical_request_id = c.logical_request_id
                 JOIN {$reservationsTable} r ON r.id = c.reservation_id
+                JOIN {$periodsTable} p ON p.id = r.period_id
                 WHERE {$timeClause}
-                  AND c.outcome IS DISTINCT FROM 'not_sent'";
+                  AND c.outcome IS DISTINCT FROM 'not_sent'
+                  AND ({$billingModeSql}) IS DISTINCT FROM 'subscription_quota'";
 
         $bindings = [
             $from->format('Y-m-d H:i:s.uP'),
@@ -341,23 +397,123 @@ final readonly class AccountSpendWindowReader
             $bindings[] = $budgetAccountId;
         }
 
-        $row = $db->selectOne($sql, $bindings);
+        $sql .= ' GROUP BY p.currency';
 
-        return $this->rowAmountMicros($row, 'amount');
+        $rows = $db->select($sql, $bindings);
+
+        return $this->rowsMixedAmountsToUsdMicros($rows);
     }
 
     /**
+     * @param  array<array-key, mixed>  $rows
      * @return numeric-string
      */
-    private function rowAmountMicros(mixed $row, string $field): string
+    private function rowsAmountToUsdMicros(array $rows, string $field, bool $ceil = false): string
     {
-        $rowVars = is_object($row) ? get_object_vars($row) : [];
-        $raw = $rowVars[$field] ?? null;
-        $usd = is_string($raw) || is_int($raw) || is_float($raw)
-            ? FinancialAmount::normalize((string) $raw)
-            : '0.00000000';
+        $usdToRubRate = $this->budgetPolicy->resolve($this->settings)['usd_to_rub_rate'];
+        /** @var numeric-string $totalMicros */
+        $totalMicros = '0';
+        /** @var array<string, numeric-string> $unconvertible */
+        $unconvertible = [];
 
-        return (string) CostMath::usdStringToMicros($usd);
+        foreach ($rows as $row) {
+            if (! is_object($row)) {
+                continue;
+            }
+            $rowVars = get_object_vars($row);
+            $raw = $rowVars[$field] ?? null;
+            $amount = is_string($raw) || is_int($raw) || is_float($raw)
+                ? FinancialAmount::normalize((string) $raw)
+                : '0.00000000';
+
+            if (bccomp($amount, '0', 8) === 0) {
+                continue;
+            }
+
+            $currency = is_string($rowVars['currency'] ?? null) ? strtoupper(trim($rowVars['currency'])) : '';
+            $micros = UsdCurrencyConverter::toUsdMicros($amount, $currency, $usdToRubRate, ceil: $ceil);
+            if ($micros === null) {
+                $key = $currency !== '' ? $currency : 'UNKNOWN';
+                $unconvertible[$key] = bcadd($unconvertible[$key] ?? '0.00000000', $amount, 8);
+
+                continue;
+            }
+
+            $totalMicros = bcadd($totalMicros, $micros, 0);
+        }
+
+        if ($unconvertible !== []) {
+            throw new CurrencyConversionUnavailableException($unconvertible, $totalMicros);
+        }
+
+        return $totalMicros;
+    }
+
+    /**
+     * Converts currency-grouped rows containing separate settled (HALF_EVEN) and reserved (CEIL) columns.
+     *
+     * @param  array<array-key, mixed>  $rows
+     * @return numeric-string
+     */
+    private function rowsMixedAmountsToUsdMicros(array $rows): string
+    {
+        $usdToRubRate = $this->budgetPolicy->resolve($this->settings)['usd_to_rub_rate'];
+        /** @var numeric-string $totalMicros */
+        $totalMicros = '0';
+        /** @var array<string, numeric-string> $unconvertible */
+        $unconvertible = [];
+
+        foreach ($rows as $row) {
+            if (! is_object($row)) {
+                continue;
+            }
+            $rowVars = get_object_vars($row);
+            $currency = is_string($rowVars['currency'] ?? null) ? strtoupper(trim($rowVars['currency'])) : '';
+
+            foreach (['settled_amount' => false, 'reserved_amount' => true] as $field => $ceil) {
+                $raw = $rowVars[$field] ?? null;
+                $amount = is_string($raw) || is_int($raw) || is_float($raw)
+                    ? FinancialAmount::normalize((string) $raw)
+                    : '0.00000000';
+
+                if (bccomp($amount, '0', 8) === 0) {
+                    continue;
+                }
+
+                $micros = UsdCurrencyConverter::toUsdMicros($amount, $currency, $usdToRubRate, ceil: $ceil);
+                if ($micros === null) {
+                    $key = $currency !== '' ? $currency : 'UNKNOWN';
+                    $unconvertible[$key] = bcadd($unconvertible[$key] ?? '0.00000000', $amount, 8);
+
+                    continue;
+                }
+
+                $totalMicros = bcadd($totalMicros, $micros, 0);
+            }
+        }
+
+        if ($unconvertible !== []) {
+            throw new CurrencyConversionUnavailableException($unconvertible, $totalMicros);
+        }
+
+        return $totalMicros;
+    }
+
+    private static function billingModeSql(string $accountsTable, string $requestAlias, string $reservationAlias): string
+    {
+        $catalogIdExpr = "COALESCE(NULLIF({$requestAlias}.context_json->>'catalog_account_id', ''), NULLIF({$reservationAlias}.pricing_snapshot->>'catalog_account_id', ''))";
+
+        return "COALESCE(
+            NULLIF({$requestAlias}.context_json->>'billing_mode', ''),
+            NULLIF({$requestAlias}.context_json->'options'->>'billing_mode', ''),
+            (
+                SELECT a.billing_mode
+                FROM {$accountsTable} a
+                WHERE {$catalogIdExpr} ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+                  AND a.id = ({$catalogIdExpr})::uuid
+                LIMIT 1
+            )
+        )";
     }
 
     /**

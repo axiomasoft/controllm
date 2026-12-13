@@ -6,6 +6,8 @@ namespace ControLlm\Domain\Dto\Requests;
 
 use ControLlm\Domain\Enums\ProviderErrorCode;
 use ControLlm\Domain\Enums\ProviderErrorKind;
+use DateTimeImmutable;
+use DateTimeZone;
 use Packman\Attributes\Api;
 
 /**
@@ -14,6 +16,8 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final readonly class ProviderErrorClassification
 {
+    private const int MAX_RETRY_AFTER_SECONDS = 86_400;
+
     public function __construct(
         public ProviderErrorKind $kind,
         public ?string $providerCode = null,
@@ -54,15 +58,28 @@ final readonly class ProviderErrorClassification
             return null;
         }
         if (preg_match('/^\d{1,7}$/D', $trimmed) === 1) {
-            return (int) $trimmed;
+            return min(self::MAX_RETRY_AFTER_SECONDS, (int) $trimmed);
         }
 
-        $parsed = strtotime($trimmed);
-        if ($parsed === false) {
+        $utc = new DateTimeZone('UTC');
+        $parsed = null;
+        foreach (['!D, d M Y H:i:s \G\M\T', '!l, d-M-y H:i:s \G\M\T', '!D M j H:i:s Y'] as $format) {
+            $candidate = $format === '!D M j H:i:s Y'
+                ? (preg_replace('/\s+/', ' ', $trimmed) ?? $trimmed)
+                : $trimmed;
+            $dt = DateTimeImmutable::createFromFormat($format, $candidate, $utc);
+            $errors = DateTimeImmutable::getLastErrors();
+            if ($dt instanceof DateTimeImmutable
+                && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+                $parsed = $dt;
+                break;
+            }
+        }
+        if ($parsed === null) {
             return null;
         }
         $now = $nowTimestamp ?? time();
 
-        return max(0, $parsed - $now);
+        return min(self::MAX_RETRY_AFTER_SECONDS, max(0, $parsed->getTimestamp() - $now));
     }
 }

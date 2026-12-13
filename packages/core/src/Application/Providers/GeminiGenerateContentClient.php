@@ -133,16 +133,10 @@ final readonly class GeminiGenerateContentClient
         if (! is_int($max) || $max < 1) {
             throw new InvalidArgumentException('Invalid pinned generation bounds.');
         }
-        if ($temperature !== null && ((! is_string($temperature) && ! is_int($temperature))
-            || ! is_numeric((string) $temperature)
-            || bccomp((string) $temperature, '0', 6) < 0
-            || bccomp((string) $temperature, '2', 6) > 0)) {
+        if ($temperature !== null && ! self::isValidDecimalInRange($temperature, '0', '2')) {
             throw new InvalidArgumentException('Invalid pinned generation bounds.');
         }
-        if ($topP !== null && ((! is_string($topP) && ! is_int($topP))
-            || ! is_numeric((string) $topP)
-            || bccomp((string) $topP, '0', 6) < 0
-            || bccomp((string) $topP, '1', 6) > 0)) {
+        if ($topP !== null && ! self::isValidDecimalInRange($topP, '0', '1')) {
             throw new InvalidArgumentException('Invalid pinned generation bounds.');
         }
         if ($topK !== null && (! is_int($topK) || $topK < 1)) {
@@ -253,7 +247,7 @@ final readonly class GeminiGenerateContentClient
             }
         }
 
-        $resolvedOrigin = rtrim($this->origin, '/');
+        $resolvedOrigin = rtrim($this->origin !== '' ? $this->origin : 'https://generativelanguage.googleapis.com', '/');
 
         return new ProviderWireRequest(
             operation: $plan,
@@ -275,6 +269,28 @@ final readonly class GeminiGenerateContentClient
     public static function fileParts(?CachePrefix $prefix): array
     {
         return $prefix === null ? [] : array_map(static fn (ProviderFileAsset $file): array => ['fileData' => ['mimeType' => $file->key->mime, 'fileUri' => $file->uri]], $prefix->files);
+    }
+
+    /**
+     * @param  numeric-string  $min
+     * @param  numeric-string  $max
+     */
+    private static function isValidDecimalInRange(mixed $value, string $min, string $max): bool
+    {
+        if (! is_int($value) && ! is_string($value)) {
+            return false;
+        }
+        $raw = (string) $value;
+        if (preg_match('/^\d+(?:\.\d+)?$/D', $raw) !== 1 || ! is_numeric($raw)) {
+            return false;
+        }
+        $dotPos = strpos($raw, '.');
+        $scale = $dotPos === false ? 0 : strlen($raw) - $dotPos - 1;
+        if ($scale > 18) {
+            return false;
+        }
+
+        return bccomp($raw, $min, $scale) >= 0 && bccomp($raw, $max, $scale) <= 0;
     }
 
     private static function assertOwnedGenerationFile(ProviderFileAsset $file, PinnedLlmContext $context): void

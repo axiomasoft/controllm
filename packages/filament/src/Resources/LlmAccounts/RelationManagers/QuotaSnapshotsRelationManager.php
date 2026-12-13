@@ -54,6 +54,7 @@ final class QuotaSnapshotsRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('quota_group')
             ->modifyQueryUsing(static function (Builder $query): Builder {
+                $query->with('account');
                 $query->getQuery()->orderByDesc('synced_at')->orderBy('quota_group');
 
                 return $query;
@@ -103,6 +104,9 @@ final class QuotaSnapshotsRelationManager extends RelationManager
                 TextColumn::make('daily_budget_summary')
                     ->label('Daily budget')
                     ->state(static function (LlmAccountQuotaSnapshot $record): string {
+                        if ($record->account->billing_mode === 'subscription_quota') {
+                            return '— (подписка)';
+                        }
                         if ($record->daily_budget_used_micros === null && $record->daily_budget_limit_micros === null) {
                             return '—';
                         }

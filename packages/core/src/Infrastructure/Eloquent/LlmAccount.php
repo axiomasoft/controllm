@@ -200,7 +200,7 @@ final class LlmAccount extends Model
      */
     public function estimatedRemainingMicros(): ?int
     {
-        if ($this->credit_deposited_micros === null) {
+        if ($this->billing_mode === 'subscription_quota' || $this->credit_deposited_micros === null) {
             return null;
         }
 
