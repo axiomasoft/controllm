@@ -463,9 +463,7 @@ final readonly class ExecutionTargetRepository
         $normalized = $rawPricing;
         $currency = is_string($rawPricing['currency'] ?? null) ? strtoupper(trim($rawPricing['currency'])) : 'USD';
         $normalized['currency'] = $currency;
-        if (! isset($normalized['schema_version'])) {
-            $normalized['schema_version'] = 2;
-        }
+        $normalized['schema_version'] ??= 2;
 
         $ratePairs = [
             ['input_per_1m', 'input_per_million_usd'],

@@ -42,7 +42,8 @@ final readonly class ProviderEndpointPolicy
         }
 
         $scheme = strtolower($parts['scheme']);
-        $host = strtolower(trim($parts['host'], '[]'));
+        // A fully qualified name may end with a dot ("localhost."); compare the name without it.
+        $host = rtrim(strtolower(trim($parts['host'], '[]')), '.');
         if ($host === '') {
             throw new InvalidArgumentException('Provider endpoint host must be non-empty.');
         }
@@ -66,6 +67,12 @@ final readonly class ProviderEndpointPolicy
             throw new InvalidArgumentException("Provider endpoint host '{$host}' is not permitted.");
         }
 
+        if (filter_var($host, FILTER_VALIDATE_IP) === false && self::isLegacyNumericIpv4($host)) {
+            // inet_aton() forms such as "2130706433", "127.1" or "0x7f.0.0.1" are not IPs to
+            // filter_var() but libcurl still connects to them, so they would bypass the range check.
+            throw new InvalidArgumentException("Provider endpoint host '{$host}' is a non-canonical IPv4 literal.");
+        }
+
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
             if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
                 throw new InvalidArgumentException("Provider endpoint IP '{$host}' is in a restricted range.");
@@ -73,14 +80,13 @@ final readonly class ProviderEndpointPolicy
         }
     }
 
+    private static function isLegacyNumericIpv4(string $host): bool
+    {
+        return preg_match('/^(?:0x[0-9a-f]*|\d+)(?:\.(?:0x[0-9a-f]*|\d+)){0,3}$/iD', $host) === 1;
+    }
+
     private function isAllowListedHost(string $host): bool
     {
-        foreach ($this->wireOptions->allowedPrivateHosts as $allowed) {
-            if (strtolower(trim($allowed, "[] \t\n\r\0\x0B")) === $host) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->wireOptions->allowedPrivateHosts, fn (string $allowed): bool => strtolower(trim($allowed, "[] \t\n\r\0\x0B")) === $host);
     }
 }

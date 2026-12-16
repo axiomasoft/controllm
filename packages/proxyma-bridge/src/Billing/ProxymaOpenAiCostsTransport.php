@@ -82,7 +82,7 @@ final readonly class ProxymaOpenAiCostsTransport implements OpenAiCostsTransport
             sendLimit: 1,
         );
 
-        $deadlineAt = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->modify('+'.($timeoutSeconds + 5).' seconds');
+        $deadlineAt = new DateTimeImmutable('now', new DateTimeZone('UTC'))->modify('+'.($timeoutSeconds + 5).' seconds');
         $context = new ExecutionContext(
             operation: new OperationCorrelation(
                 operationId: $operationId,

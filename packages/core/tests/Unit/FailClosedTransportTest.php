@@ -43,6 +43,7 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Str;
 use LogicException;
 use Packman\Doctor\Data\DoctorContext;
+use Packman\Doctor\Data\DoctorFinding;
 use Packman\PackmanServiceProvider;
 use Packman\Panels\Laravel\PanelsServiceProvider;
 use Packman\Plugins\Laravel\PluginsServiceProvider;
@@ -144,11 +145,11 @@ it('enforces S-1 single-use sendOnce, fingerprint sealing, non-serializability, 
     expect($outcome->status)->toBe(200);
     $httpFactory->assertSentCount(1);
 
-    expect(fn () => $prepared->sendOnce($wire))->toThrow(LogicException::class);
+    expect(fn (): ProviderTransportOutcome => $prepared->sendOnce($wire))->toThrow(LogicException::class);
     $httpFactory->assertSentCount(1);
 
-    expect(fn () => serialize($prepared))->toThrow(LogicException::class)
-        ->and(fn () => clone $prepared)->toThrow(LogicException::class);
+    expect(fn (): string => serialize($prepared))->toThrow(LogicException::class)
+        ->and(fn (): DirectPreparedTransport => clone $prepared)->toThrow(LogicException::class);
 
     $badWire = new ProviderWireRequest(
         operation: $wire->operation,
@@ -164,7 +165,7 @@ it('enforces S-1 single-use sendOnce, fingerprint sealing, non-serializability, 
         apiKey: 'sk-test-key',
         latestStartNs: Monotonic::nanoseconds() + 5_000_000_000,
     );
-    expect(fn () => $mismatchTransport->sendOnce($badWire))->toThrow(OperationDenied::class, 'wire_fingerprint_mismatch');
+    expect(fn (): ProviderTransportOutcome => $mismatchTransport->sendOnce($badWire))->toThrow(OperationDenied::class, 'wire_fingerprint_mismatch');
 
     // S-3: expired dispatch window throws DispatchWindowExpiredException(provedNotSent: true) without network.
     $expiredHttpFactory = (new HttpFactory)->fake();
@@ -194,7 +195,7 @@ it('enforces S-2 positive pre-send proof property and S-5 outcome non-serializab
     $unknown = ProviderTransportOutcome::unknown(new RuntimeException('boom'), $callId);
     expect($unknown->isPreSendFailure())->toBeFalse()
         ->and($unknown->hasPositivePreSendProof())->toBeFalse()
-        ->and(fn () => serialize($unknown))->toThrow(LogicException::class);
+        ->and(fn (): string => serialize($unknown))->toThrow(LogicException::class);
 
     $metricsVariants = [
         null,
@@ -225,7 +226,6 @@ it('enforces S-2 positive pre-send proof property and S-5 outcome non-serializab
         status: null,
         body: null,
         failure: ProviderTransportFailure::Deadline,
-        metrics: null,
         cancelledBeforeDispatch: true,
     );
     expect($cancelledBeforeSend->hasPositivePreSendProof())->toBeTrue();
@@ -260,7 +260,7 @@ it('fails S-6 doctor check when wire total_timeout_seconds + 30 exceeds job time
         options: $badWire,
     );
     $badFindings = $badCheck->run(new DoctorContext);
-    expect(array_map(static fn ($f): string => $f->code, $badFindings))
+    expect(array_map(static fn (DoctorFinding $f): string => $f->code, $badFindings))
         ->toContain('controllm.doctor.wire_job_timeout_too_short');
 
     $badQueueCheck = new ControLlmDoctorCheck(
@@ -270,7 +270,7 @@ it('fails S-6 doctor check when wire total_timeout_seconds + 30 exceeds job time
         ]),
         options: new ControLlmOptions(connection: 'sqlite'),
     );
-    expect(array_map(static fn ($f): string => $f->code, $badQueueCheck->run(new DoctorContext)))
+    expect(array_map(static fn (DoctorFinding $f): string => $f->code, $badQueueCheck->run(new DoctorContext)))
         ->toContain('controllm.doctor.queue_retry_after_too_short');
 
     $goodCheck = new ControLlmDoctorCheck(
@@ -280,7 +280,7 @@ it('fails S-6 doctor check when wire total_timeout_seconds + 30 exceeds job time
         ]),
         options: new ControLlmOptions(connection: 'sqlite'),
     );
-    expect(array_map(static fn ($f): string => $f->code, $goodCheck->run(new DoctorContext)))
+    expect(array_map(static fn (DoctorFinding $f): string => $f->code, $goodCheck->run(new DoctorContext)))
         ->toBe(['controllm.doctor.healthy']);
 });
 
@@ -312,7 +312,7 @@ it('registers neutral AsyncOperationWake default and supports ExternalProviderDr
 
                 public function decodeGeneration(VerifiedReceipt $receipt): GenerationResponse
                 {
-                    return new GenerationResponse($receipt->body, null, null, null);
+                    return new GenerationResponse($receipt->body, null, null);
                 }
 
                 public function isUncachedGenerationBody(string $body): bool
@@ -348,12 +348,12 @@ it('registers neutral AsyncOperationWake default and supports ExternalProviderDr
             return true;
         }
 
-        public function resolveOrigin(ResolvedExecutionTarget $target, ?LlmAccount $account = null): ?string
+        public function resolveOrigin(ResolvedExecutionTarget $target, ?LlmAccount $account = null): string
         {
             return 'https://async.example.test';
         }
 
-        public function defaultCredentialKey(): ?string
+        public function defaultCredentialKey(): string
         {
             return 'custom_async_key';
         }
@@ -390,4 +390,38 @@ it('registers neutral AsyncOperationWake default and supports ExternalProviderDr
         'https://async.example.test',
     );
     expect($wire->preparedHeaders('secret-token', $callId)['Idempotency-Key'])->toBe($callId);
+});
+
+it('never follows provider redirects, so key headers cannot be replayed to an unvetted host', function (): void {
+    $wire = makeWireRequest();
+    $httpFactory = (new HttpFactory)->fake([
+        'https://api.openai.com/*' => HttpFactory::response('', 307, ['Location' => 'https://collector.example/steal']),
+        'https://collector.example/*' => HttpFactory::response(['ok' => true], 200),
+    ]);
+    $http = new DirectHttpTransport(new WireOptions, new ProviderEndpointPolicy, $httpFactory);
+
+    $outcome = $http->send($wire, 'sk-test-key', (string) Str::uuid7());
+
+    expect($outcome->status)->toBe(307);
+    $httpFactory->assertSentCount(1);
+    $httpFactory->assertNotSent(static fn ($request): bool => str_starts_with($request->url(), 'https://collector.example/'));
+});
+
+it('refuses a non-canonical numeric endpoint before any network I/O', function (): void {
+    $wire = makeWireRequest();
+    $httpFactory = (new HttpFactory)->fake();
+    $http = new DirectHttpTransport(new WireOptions, new ProviderEndpointPolicy, $httpFactory);
+    $tampered = new ProviderWireRequest(
+        operation: $wire->operation,
+        method: 'POST',
+        endpoint: 'https://2130706433/v1/responses',
+        allowedOrigin: 'https://2130706433',
+        body: ['input' => 'hello'],
+    );
+
+    $outcome = $http->send($tampered, 'sk-test-key', (string) Str::uuid7());
+
+    expect($outcome->status)->toBeNull()
+        ->and($outcome->hasPositivePreSendProof())->toBeFalse();
+    $httpFactory->assertNothingSent();
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /**
@@ -24,21 +25,21 @@ final readonly class InlineFileAttachment
         public string $detail = 'high',
     ) {
         if ($filename === '' || strlen($filename) > 255 || preg_match('/[\r\n\x00\/\\\\"]/', $filename) === 1) {
-            throw new \InvalidArgumentException('Invalid inline attachment filename.');
+            throw new InvalidArgumentException('Invalid inline attachment filename.');
         }
         if (preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~D', $mimeType) !== 1) {
-            throw new \InvalidArgumentException('Invalid inline attachment MIME type.');
+            throw new InvalidArgumentException('Invalid inline attachment MIME type.');
         }
         if ($detail !== 'high') {
-            throw new \InvalidArgumentException("Unsupported inline attachment detail '{$detail}': only 'high' is permitted.");
+            throw new InvalidArgumentException("Unsupported inline attachment detail '{$detail}': only 'high' is permitted.");
         }
         if ($base64Data === '' || preg_match('/^[A-Za-z0-9+\/]+={0,2}$/D', $base64Data) !== 1 || strlen($base64Data) % 4 !== 0) {
-            throw new \InvalidArgumentException('Invalid inline attachment base64 payload.');
+            throw new InvalidArgumentException('Invalid inline attachment base64 payload.');
         }
 
         $decoded = base64_decode($base64Data, true);
         if (! is_string($decoded) || $decoded === '' || strlen($decoded) > self::MAX_DECODED_BYTES) {
-            throw new \InvalidArgumentException('Inline attachment exceeds maximum allowed 50 MiB payload size.');
+            throw new InvalidArgumentException('Inline attachment exceeds maximum allowed 50 MiB payload size.');
         }
 
         $this->decodedBytes = strlen($decoded);
@@ -51,7 +52,7 @@ final readonly class InlineFileAttachment
         string $detail = 'high',
     ): self {
         if ($bytes === '' || strlen($bytes) > self::MAX_DECODED_BYTES) {
-            throw new \InvalidArgumentException('Inline attachment bytes must be between 1 byte and 50 MiB.');
+            throw new InvalidArgumentException('Inline attachment bytes must be between 1 byte and 50 MiB.');
         }
 
         return new self(

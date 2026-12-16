@@ -28,12 +28,13 @@ use ControLlm\Domain\Enums\PurposeAliasContext;
 use ControLlm\Domain\Enums\ReceiptOutcome;
 use ControLlm\Errors\RoutingAliasConflict;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
+use InvalidArgumentException;
 
 it('builds deterministic advisory lock keys for global budget and spend scopes', function (): void {
     expect(SpendScopeLockKey::globalBudget())->toBe('controllm:global_budget')
         ->and(SpendScopeLockKey::for('doc_ver:42'))->toBe('controllm:scope:doc_ver:42')
         ->and(SpendScopeLockKey::for('doc_ver:42', new LocksOptions('custom_locks')))->toBe('custom_locks:scope:doc_ver:42')
-        ->and(fn () => SpendScopeLockKey::for('   '))->toThrow(\InvalidArgumentException::class);
+        ->and(fn (): string => SpendScopeLockKey::for('   '))->toThrow(InvalidArgumentException::class);
 });
 
 it('enforces built-in Static eligibility rules deterministically', function (): void {
@@ -180,7 +181,7 @@ it('runs RoutingRulePipeline scoring summation and detects conflicting PurposeAl
     expect($pipeline->evaluateEligibility($ok, $ctx)->allowed)->toBeTrue()
         ->and($pipeline->evaluateEligibility($blocked, $ctx)->reasonCode)->toBe('host_blocked')
         ->and($pipeline->score($ok, $ctx))->toBe(25)
-        ->and(fn () => $pipeline->canonicalPurpose('rows', PurposeAliasContext::PolicyLookup))->toThrow(RoutingAliasConflict::class);
+        ->and(fn (): string => $pipeline->canonicalPurpose('rows', PurposeAliasContext::PolicyLookup))->toThrow(RoutingAliasConflict::class);
 
     $firstWinsPipeline = new RoutingRulePipeline(
         routingOptions: new RoutingOptions(aliasConflict: 'first'),

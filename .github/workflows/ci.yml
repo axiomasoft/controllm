@@ -1,0 +1,234 @@
+name: CI
+
+# Job graph: `quality` is the fast gate (workflow lint and audit, Composer manifests and
+# advisories, code style). Three independent jobs fan out from it in parallel: static analysis
+# and contract gates, the measured suite (PHP 8.4 + PostgreSQL 17, line-coverage floors), and the
+# forward-compatibility matrix (PHP 8.5/8.6 + PostgreSQL 18). `CI gate` is the single required
+# check. There is no schedule and no update bot: dependency updates are manual.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    # Docs-only pushes to main skip CI. Pull requests are never path-filtered: a skipped workflow
+    # would leave the required "CI gate" check pending forever.
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Path repositories (composer.json): ../packman/packages/* and ../proxyma/packages/*.
+  PACKMAN_REF: 3acb1e0d95488d493919d2d20ea7d73b07c1dfc6
+  PROXYMA_REF: 68e3c896b906815b63b72ee7068133ee5a10c29c
+  COMPOSER_CACHE_DIR: /tmp/composer-cache
+
+jobs:
+  quality:
+    name: Quality (workflows, Composer, style)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout ControLlm
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: controllm
+          persist-credentials: false
+
+      - name: actionlint (workflow syntax, expressions, embedded shellcheck)
+        working-directory: controllm
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+
+      # Template injection, credential persistence, unpinned or impostor actions; any finding fails.
+      - name: zizmor (workflow security)
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          inputs: controllm/.github
+          config: controllm/.github/zizmor.yml
+          advanced-security: false
+          annotations: true
+
+      - name: Prepare Packman, Proxyma, PHP and dependencies
+        uses: ./controllm/.github/actions/prepare
+
+      - name: Validate Composer manifests
+        working-directory: controllm
+        run: |
+          composer validate --no-check-publish
+          for package in core filament proxyma-bridge; do
+            composer validate --no-check-publish --working-dir="packages/$package"
+          done
+
+      # Any security advisory against composer.lock fails. Abandoned packages are only reported:
+      # the one listed is a transitive Rector dependency without a replacement.
+      - name: Composer audit
+        working-directory: controllm
+        run: composer audit --locked --abandoned=report
+
+      - name: Code style (Pint)
+        working-directory: controllm
+        run: composer lint:check
+
+  static:
+    name: Static analysis and contract gates
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout ControLlm
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: controllm
+          persist-credentials: false
+
+      - name: Prepare Packman, Proxyma, PHP and dependencies
+        uses: ./controllm/.github/actions/prepare
+
+      - name: PHPStan (level max, strict rules, Larastan)
+        working-directory: controllm
+        run: composer analyse
+
+      - name: Rector (dry run)
+        working-directory: controllm
+        run: composer refactor:check
+
+      - name: Packman architecture gate
+        working-directory: controllm
+        run: composer gate
+
+      - name: PHP API manifests
+        working-directory: controllm
+        run: composer php-api
+
+      - name: Error-code manifests
+        working-directory: controllm
+        run: composer error-codes
+
+      - name: Config schema manifests
+        working-directory: controllm
+        run: composer config-schema
+
+  tests:
+    name: Tests and coverage (PHP 8.4, PostgreSQL 17)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_USER: controllm_test
+          POSTGRES_PASSWORD: controllm-test-only
+          POSTGRES_DB: controllm_test
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U controllm_test -d controllm_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      PGSQL_HOST: 127.0.0.1
+      PGSQL_PORT: "5432"
+      PGSQL_DATABASE: controllm_test
+      PGSQL_USERNAME: controllm_test
+      PGSQL_PASSWORD: controllm-test-only
+    steps:
+      - name: Checkout ControLlm
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: controllm
+          persist-credentials: false
+
+      - name: Prepare Packman, Proxyma, PHP and dependencies
+        uses: ./controllm/.github/actions/prepare
+        with:
+          coverage: pcov
+
+      - name: Unit and PostgreSQL suites with line coverage
+        working-directory: controllm
+        run: composer test:coverage
+
+      - name: Coverage floors
+        working-directory: controllm
+        run: php scripts/coverage-floor.php build/coverage/clover.xml --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-${{ github.sha }}
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            controllm/build/junit/
+            controllm/build/coverage/clover.xml
+
+  compat:
+    name: Compatibility (PHP ${{ matrix.php }}, PostgreSQL 18)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5', '8.6']
+    services:
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_USER: controllm_test
+          POSTGRES_PASSWORD: controllm-test-only
+          POSTGRES_DB: controllm_test
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U controllm_test -d controllm_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      PGSQL_HOST: 127.0.0.1
+      PGSQL_PORT: "5432"
+      PGSQL_DATABASE: controllm_test
+      PGSQL_USERNAME: controllm_test
+      PGSQL_PASSWORD: controllm-test-only
+    steps:
+      - name: Checkout ControLlm
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: controllm
+          persist-credentials: false
+
+      - name: Prepare Packman, Proxyma, PHP and dependencies
+        uses: ./controllm/.github/actions/prepare
+        with:
+          php-version: ${{ matrix.php }}
+
+      # The lock is resolved for PHP 8.4 (the qualification runtime); this job proves the same
+      # locked set runs on the newer runtimes composer.json allows (>=8.4 <8.7).
+      - name: Unit and PostgreSQL suites
+        working-directory: controllm
+        run: composer test:all
+
+  ci-gate:
+    name: CI gate
+    if: always()
+    needs: [quality, static, tests, compat]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'to_entries | all(.value.result == "success")' <<< "$NEEDS" > /dev/null

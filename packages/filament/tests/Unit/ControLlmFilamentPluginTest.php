@@ -121,7 +121,7 @@ it('resolves SubjectLinkResolver and PromptScopePresentation defaults and overri
 
     $customResolver = new class implements SubjectLinkResolver
     {
-        public function urlFor(SubjectNode $node): ?string
+        public function urlFor(SubjectNode $node): string
         {
             return 'https://example.test/subjects/'.$node->id;
         }

@@ -29,13 +29,7 @@ final readonly class ProviderPromptLimitRule implements TargetEligibilityRule
     public function evaluate(TargetCandidate $candidate, RoutingContext $context): RuleVerdict
     {
         $hasDirectCap = in_array('execution_via:direct_api', $candidate->capabilities, true);
-        $hasAnyExecutionVia = false;
-        foreach ($candidate->capabilities as $cap) {
-            if (str_starts_with($cap, 'execution_via:')) {
-                $hasAnyExecutionVia = true;
-                break;
-            }
-        }
+        $hasAnyExecutionVia = array_any($candidate->capabilities, fn (string $cap): bool => str_starts_with($cap, 'execution_via:'));
         $isNonDirect = $hasAnyExecutionVia && ! $hasDirectCap;
         if ($candidate->providerKey !== 'openai' || $isNonDirect) {
             return RuleVerdict::allow();

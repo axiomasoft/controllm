@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\ProxymaBridge\Tests\Integration;
 
+use Closure;
 use ControLlm\Application\Execution\ProviderOperationPlan;
 use ControLlm\Application\Execution\ProviderTransportOutcome;
 use ControLlm\Application\Execution\ProviderWireRequest;
@@ -36,6 +37,7 @@ use Proxyma\Domain\Execution\ResponseDescriptor;
 use Proxyma\Domain\Execution\TransportFailure;
 use Proxyma\Domain\Execution\Uuid;
 use Proxyma\Domain\Policy\TenantKey;
+use RuntimeException;
 
 uses(PgCatalogTestCase::class);
 
@@ -123,7 +125,7 @@ it('enforces S-5 fail-closed unknown recording when AttemptResult is absent from
     };
     $lockCoordinator = new class implements ProxymaSendLockCoordinator
     {
-        public function runJointClaimTransaction(string $physicalCallId, \Closure $callback): mixed
+        public function runJointClaimTransaction(string $physicalCallId, Closure $callback): mixed
         {
             return $callback();
         }
@@ -145,13 +147,12 @@ it('enforces S-5 fail-closed unknown recording when AttemptResult is absent from
         body: null,
         failure: ProviderTransportFailure::Deadline,
         cancelledBeforeDispatch: true,
-        transportAttachment: null,
     ));
 
     // 2. Unknown throwable outcome also records fail-closed Protocol.
     $gate->recordTransportOutcome(
         $auth->physicalCallId,
-        ProviderTransportOutcome::unknown(new \RuntimeException('socket crash'), $auth->physicalCallId),
+        ProviderTransportOutcome::unknown(new RuntimeException('socket crash'), $auth->physicalCallId),
     );
 
     // 3. Valid AttemptResult attachment is forwarded intact with receipt digest.

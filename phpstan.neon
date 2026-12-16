@@ -9,3 +9,4 @@ parameters:
         - packages/core/src
         - packages/filament/src
         - packages/proxyma-bridge/src
+        - scripts

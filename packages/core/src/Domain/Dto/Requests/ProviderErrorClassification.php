@@ -6,6 +6,7 @@ namespace ControLlm\Domain\Dto\Requests;
 
 use ControLlm\Domain\Enums\ProviderErrorCode;
 use ControLlm\Domain\Enums\ProviderErrorKind;
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /**
@@ -23,7 +24,7 @@ final readonly class ProviderErrorClassification
         public ?ProviderErrorCode $errorCode = null,
     ) {
         if ($retryAfterSeconds !== null && $retryAfterSeconds < 0) {
-            throw new \InvalidArgumentException('Retry-After seconds must be non-negative.');
+            throw new InvalidArgumentException('Retry-After seconds must be non-negative.');
         }
     }
 

@@ -48,13 +48,8 @@ final readonly class OpenAiResponsesClient implements ProviderWireCodec
     public static function supportsEffortNone(string $model): bool
     {
         $normalized = strtolower($model);
-        foreach (['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'o1', 'o3', 'o4'] as $reasoningOnlyPrefix) {
-            if ($normalized === $reasoningOnlyPrefix || str_starts_with($normalized, $reasoningOnlyPrefix.'-')) {
-                return false;
-            }
-        }
 
-        return true;
+        return array_all(['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.2-astra', 'o1', 'o3', 'o4'], fn (string $reasoningOnlyPrefix): bool => $normalized !== $reasoningOnlyPrefix && ! str_starts_with($normalized, $reasoningOnlyPrefix.'-'));
     }
 
     public function __construct(
@@ -257,7 +252,7 @@ final readonly class OpenAiResponsesClient implements ProviderWireCodec
         }
 
         if (isset($decoded['choices']) && ! isset($decoded['output'])) {
-            return (new OpenAiChatCompletionsClient($this->origin, $this->wireOptions))->decode($body);
+            return new OpenAiChatCompletionsClient($this->origin, $this->wireOptions)->decode($body);
         }
         if (($decoded['status'] ?? null) === 'incomplete') {
             $details = $decoded['incomplete_details'] ?? null;

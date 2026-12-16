@@ -34,13 +34,22 @@ final readonly class GeminiWireCodec implements ProviderWireCodec
             requireExplicitForInteractions: true,
         );
 
+        // An empty origin means "provider default", as in the OpenAI codecs; passing '' through
+        // would build a relative endpoint that ProviderWireRequest rejects.
         if ($surface === 'interactions') {
             $plan->generation?->capabilities?->assertContext($plan->context, 'interactions');
+            $interactions = $origin === ''
+                ? new GeminiInteractionsClient(wireOptions: $this->wireOptions)
+                : new GeminiInteractionsClient($origin, $this->wireOptions);
 
-            return (new GeminiInteractionsClient($origin, $this->wireOptions))->compileGeneration($plan, $origin);
+            return $interactions->compileGeneration($plan, $origin);
         }
 
-        return (new GeminiGenerateContentClient($origin, $this->wireOptions))->compile($plan);
+        $generateContent = $origin === ''
+            ? new GeminiGenerateContentClient(wireOptions: $this->wireOptions)
+            : new GeminiGenerateContentClient($origin, $this->wireOptions);
+
+        return $generateContent->compile($plan);
     }
 
     #[Override]
@@ -53,8 +62,8 @@ final readonly class GeminiWireCodec implements ProviderWireCodec
         );
 
         return $surface === 'interactions'
-            ? (new GeminiInteractionsClient(wireOptions: $this->wireOptions))->decodeGeneration($receipt)
-            : (new GeminiGenerateContentClient(wireOptions: $this->wireOptions))->decode($receipt->body);
+            ? new GeminiInteractionsClient(wireOptions: $this->wireOptions)->decodeGeneration($receipt)
+            : new GeminiGenerateContentClient(wireOptions: $this->wireOptions)->decode($receipt->body);
     }
 
     #[Override]

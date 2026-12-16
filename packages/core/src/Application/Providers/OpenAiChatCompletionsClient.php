@@ -157,7 +157,7 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
             default => 'UNSUPPORTED',
         };
 
-        if ($finishReason !== 'STOP' && ! ($preservePartial && $finishReason === 'MAX_TOKENS')) {
+        if ($finishReason !== 'STOP' && (! $preservePartial || $finishReason !== 'MAX_TOKENS')) {
             return new GenerationResponse('', $finishReason, $finishReason === 'UNSUPPORTED');
         }
 

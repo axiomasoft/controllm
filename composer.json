@@ -95,6 +95,12 @@
         "refactor:check": "vendor/bin/rector process --dry-run",
         "test": "vendor/bin/pest --exclude-group=pg --exclude-group=docker-rig",
         "test:pg": "vendor/bin/pest --group=pg",
+        "test:all": "vendor/bin/pest --exclude-group=docker-rig",
+        "test:coverage": [
+            "@php -r \"is_dir('build/coverage') || mkdir('build/coverage', 0777, true); is_dir('build/junit') || mkdir('build/junit', 0777, true);\"",
+            "vendor/bin/pest --exclude-group=docker-rig --coverage-clover build/coverage/clover.xml --log-junit build/junit/tests.xml"
+        ],
+        "coverage:check": "@php scripts/coverage-floor.php build/coverage/clover.xml",
         "gate": "@php vendor/bin/packman gate",
         "php-api": "@php vendor/bin/packman php-api --check",
         "error-codes": "@php vendor/bin/packman error-codes --check",

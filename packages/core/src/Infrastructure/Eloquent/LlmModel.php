@@ -84,13 +84,7 @@ final class LlmModel extends Model
             return true;
         }
 
-        foreach (self::BANNED_SUFFIXES as $suffix) {
-            if (str_ends_with($modelKey, $suffix)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::BANNED_SUFFIXES, fn (string $suffix): bool => str_ends_with($modelKey, $suffix));
     }
 
     public static function assertAllowedModelKey(string $modelKey): void

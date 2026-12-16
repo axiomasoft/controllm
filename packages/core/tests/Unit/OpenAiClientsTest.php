@@ -6,6 +6,7 @@ namespace ControLlm\Core\Tests\Unit;
 
 use ControLlm\Application\Execution\ProviderGenerationInput;
 use ControLlm\Application\Execution\ProviderOperationPlan;
+use ControLlm\Application\Execution\ProviderWireRequest;
 use ControLlm\Application\Providers\OpenAiChatCompletionsClient;
 use ControLlm\Application\Providers\OpenAiFileClient;
 use ControLlm\Application\Providers\OpenAiReceiptPolicy;
@@ -77,8 +78,8 @@ it('matches count and generation inputs and binds the breakpoint to a supported 
         ->and($countBody['input'])->toBe($body['input'])
         ->and($countBody['text'])->toBe($body['text'])
         ->and($countBody)->not->toHaveKey('max_output_tokens')
-        ->and(fn () => $client->compileGeneration(openAiClientPlan(OperationPurpose::Generate, 3), ''))->toThrow(InvalidArgumentException::class, 'plannedCacheTtl')
-        ->and(fn () => $client->compileGeneration(openAiClientPlan(OperationPurpose::Generate, 3, '30m', false), ''))->toThrow(InvalidArgumentException::class, 'prompt_cache_breakpoint');
+        ->and(fn (): ProviderWireRequest => $client->compileGeneration(openAiClientPlan(OperationPurpose::Generate, 3), ''))->toThrow(InvalidArgumentException::class, 'plannedCacheTtl')
+        ->and(fn (): ProviderWireRequest => $client->compileGeneration(openAiClientPlan(OperationPurpose::Generate, 3, '30m', false), ''))->toThrow(InvalidArgumentException::class, 'prompt_cache_breakpoint');
 });
 
 it('does not pass partial JSON or tool requests to the structured parser', function (): void {
@@ -104,8 +105,8 @@ it('requires the same pinned file for lookup and deletion', function (): void {
     $other = new FileAssetKey($plan->context, hash('sha256', 'other'), 'application/pdf');
     expect($client->lookupFile($lookup, $key, 'file-doc', $caps)->method)->toBe('GET')
         ->and($client->deleteFile($delete, $key, $asset, $caps)->method)->toBe('DELETE')
-        ->and(fn () => $client->deleteFile($lookup, $key, $asset, $caps))->toThrow(OperationDenied::class)
-        ->and(fn () => $client->deleteFile($delete, $other, $asset, $caps))->toThrow(OperationDenied::class, 'asset_delete_identity_drift');
+        ->and(fn (): ProviderWireRequest => $client->deleteFile($lookup, $key, $asset, $caps))->toThrow(OperationDenied::class)
+        ->and(fn (): ProviderWireRequest => $client->deleteFile($delete, $other, $asset, $caps))->toThrow(OperationDenied::class, 'asset_delete_identity_drift');
 });
 
 it('preserves the maximum reasoning level without sampling and rejects unrecognized efforts', function (): void {
@@ -118,7 +119,7 @@ it('preserves the maximum reasoning level without sampling and rejects unrecogni
     }
 
     $invalid = openAiClientPlan(OperationPurpose::Generate, thinking: ['effort' => 'unknown']);
-    expect(fn () => $client->compileGeneration($invalid, ''))->toThrow(InvalidArgumentException::class);
+    expect(fn (): ProviderWireRequest => $client->compileGeneration($invalid, ''))->toThrow(InvalidArgumentException::class);
 });
 
 it('discards truncated chat output and incomplete response messages', function (): void {
@@ -134,9 +135,9 @@ it('validates cache planning against the reservation', function (): void {
     expect(OpenAiResponsesClient::resolvePlannedCacheTtl(1, '12h'))->toBe('none')
         ->and(OpenAiResponsesClient::resolvePlannedCacheTtl(2))->toBe('30m')
         ->and(OpenAiResponsesClient::resolvePlannedCacheTtl(2, '12h', '12h'))->toBe('12h')
-        ->and(fn () => OpenAiResponsesClient::resolvePlannedCacheTtl(0))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => OpenAiResponsesClient::resolvePlannedCacheTtl(2, 'none'))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => OpenAiResponsesClient::resolvePlannedCacheTtl(2, '24h'))->toThrow(InvalidArgumentException::class);
+        ->and(fn (): string => OpenAiResponsesClient::resolvePlannedCacheTtl(0))->toThrow(InvalidArgumentException::class)
+        ->and(fn (): string => OpenAiResponsesClient::resolvePlannedCacheTtl(2, 'none'))->toThrow(InvalidArgumentException::class)
+        ->and(fn (): string => OpenAiResponsesClient::resolvePlannedCacheTtl(2, '24h'))->toThrow(InvalidArgumentException::class);
 });
 
 it('binds file references to usable assets and enforces the combined attachment limit', function (): void {
@@ -159,10 +160,10 @@ it('binds file references to usable assets and enforces the combined attachment 
         ->and($parts[0]['detail'])->toBe('high')
         ->and($parts[1]['filename'])->toBe('sample.pdf')
         ->and($parts[1]['file_data'])->toBe($inline->dataUri())
-        ->and(fn () => $compile(null))->toThrow(InvalidArgumentException::class, 'fileSizeBytes')
-        ->and(fn () => $compile(InlineFileAttachment::MAX_DECODED_BYTES))->toThrow(InvalidArgumentException::class, '50 MiB')
-        ->and(fn () => $compile(10, 'PROCESSING'))->toThrow(OperationDenied::class)
-        ->and(fn () => $compile(10, 'ACTIVE', 'https://files.example.test/doc'))->toThrow(OperationDenied::class);
+        ->and(fn (): array => $compile(null))->toThrow(InvalidArgumentException::class, 'fileSizeBytes')
+        ->and(fn (): array => $compile(InlineFileAttachment::MAX_DECODED_BYTES))->toThrow(InvalidArgumentException::class, '50 MiB')
+        ->and(fn (): array => $compile(10, 'PROCESSING'))->toThrow(OperationDenied::class)
+        ->and(fn (): array => $compile(10, 'ACTIVE', 'https://files.example.test/doc'))->toThrow(OperationDenied::class);
 });
 
 it('uses sampling only for supported non-reasoning requests', function (): void {

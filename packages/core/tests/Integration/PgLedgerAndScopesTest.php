@@ -380,6 +380,9 @@ it('supports custom 5-char and 8-char table prefixes and idempotent ControLlmCat
         }
 
         if ($prefix === 'abcdefg_') {
+            // Explicitly named constraints must fit in 63 bytes. NOT NULL constraints (contype 'n',
+            // catalogued since PostgreSQL 18) are named by the server, which truncates and
+            // de-duplicates those names itself, and nothing refers to them by name.
             $truncatedConstraints = $this->db->select(
                 "SELECT c.conname, t.relname
                  FROM pg_constraint c
@@ -387,6 +390,7 @@ it('supports custom 5-char and 8-char table prefixes and idempotent ControLlmCat
                  JOIN pg_namespace n ON n.oid = t.relnamespace
                  WHERE n.nspname = current_schema()
                    AND t.relname LIKE 'abcdefg\_%' ESCAPE '\'
+                   AND c.contype <> 'n'
                    AND octet_length(c.conname) >= 63",
             );
             $truncatedIndexes = $this->db->select(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\Domain\Dto\Requests;
 
+use InvalidArgumentException;
 use Packman\Attributes\Api;
 
 /** Exact nonnegative numeric(24,8) currency amount. Never accepts float or exponent notation. */
@@ -16,7 +17,7 @@ final readonly class FinancialAmount
     public function __construct(string $value)
     {
         if (! is_numeric($value) || preg_match('/^[0-9]{1,16}(?:\.[0-9]{1,8})?$/D', $value) !== 1) {
-            throw new \InvalidArgumentException('Expected exact nonnegative numeric(24,8) money.');
+            throw new InvalidArgumentException('Expected exact nonnegative numeric(24,8) money.');
         }
         $this->value = bcadd($value, '0', 8);
     }
@@ -24,6 +25,6 @@ final readonly class FinancialAmount
     /** @return numeric-string */
     public static function normalize(string $value): string
     {
-        return (new self($value))->value;
+        return new self($value)->value;
     }
 }
