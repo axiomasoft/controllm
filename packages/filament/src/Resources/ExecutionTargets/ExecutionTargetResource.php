@@ -25,10 +25,13 @@ use UnitEnum;
 #[Api(since: '1.0')]
 final class ExecutionTargetResource extends Resource
 {
+    #[Override]
     protected static ?string $slug = 'ai/execution-targets';
 
+    #[Override]
     protected static ?string $model = ExecutionTarget::class;
 
+    #[Override]
     protected static ?int $navigationSort = 40;
 
     #[Override]

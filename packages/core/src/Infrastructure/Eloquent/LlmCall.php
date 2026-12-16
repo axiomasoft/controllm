@@ -38,12 +38,16 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final class LlmCall extends Model
 {
+    #[Override]
     public $incrementing = false;
 
+    #[Override]
     public $timestamps = false;
 
+    #[Override]
     protected $primaryKey = 'physical_call_id';
 
+    #[Override]
     protected $keyType = 'string';
 
     #[Override]

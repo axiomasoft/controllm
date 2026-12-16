@@ -171,6 +171,8 @@ final class ControLlmCatalogRegistrar implements PackageRegistrar
 
         $app->bind(AccountSpendWindowReader::class, static fn (Application $app): AccountSpendWindowReader => new AccountSpendWindowReader(
             $app->make(ControLlmOptions::class),
+            $app->make(RoutingSettingsProvider::class),
+            $app->make(BudgetGuardPolicy::class),
         ));
         $app->bind(BudgetGuardPolicy::class, static fn (): BudgetGuardPolicy => new BudgetGuardPolicy);
         $app->bind(TrackingUsageSource::class, static fn (Application $app): TrackingUsageSource => new TrackingUsageSource(

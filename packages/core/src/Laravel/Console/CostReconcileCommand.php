@@ -11,6 +11,7 @@ use ControLlm\Domain\Dto\Reporting\ReconciliationReport;
 use ControLlm\Domain\Dto\Reporting\ReconciliationRow;
 use ControLlm\Errors\BillingExportUnreadable;
 use Illuminate\Console\Command;
+use Override;
 use Packman\Attributes\Api;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -21,12 +22,14 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'llm:cost-reconcile')]
 final class CostReconcileCommand extends Command
 {
+    #[Override]
     protected $signature = 'llm:cost-reconcile
         {--from= : Start of period YYYY-MM-DD (inclusive)}
         {--to= : End of period YYYY-MM-DD (exclusive)}
         {--file= : Path to normalized billing CSV export (date,cost[,currency,service,sku])}
         {--fail-on-breach : Return non-zero exit code if delta exceeds threshold}';
 
+    #[Override]
     protected $description = 'Reconcile tracked LLM spend against a normalized provider billing CSV export';
 
     public function handle(BillingReconciler $reconciler): int

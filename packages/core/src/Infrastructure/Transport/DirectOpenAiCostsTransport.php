@@ -37,6 +37,7 @@ final readonly class DirectOpenAiCostsTransport implements OpenAiCostsTransport
 
         $factory = $this->http ?? new HttpFactory;
         $response = $factory->createPendingRequest()
+            ->withoutRedirecting()
             ->withToken($adminKey)
             ->acceptJson()
             // The origin pin and endpoint policy vet only the first URL; never follow a redirect

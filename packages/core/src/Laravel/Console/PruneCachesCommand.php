@@ -10,6 +10,7 @@ use ControLlm\Infrastructure\Repositories\Cache\AssetRepository;
 use ControLlm\Infrastructure\Repositories\Request\CallScopeRepository;
 use ControLlm\Infrastructure\Repositories\Request\ProviderRow;
 use Illuminate\Console\Command;
+use Override;
 use Packman\Attributes\Api;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -20,11 +21,13 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'llm:caches')]
 final class PruneCachesCommand extends Command
 {
+    #[Override]
     protected $signature = 'llm:caches
         {action=prune : list|prune}
         {--hits : Show cache hit metrics instead of active cache entries}
         {--window=24 : Window in hours for --hits (1..8760)}';
 
+    #[Override]
     protected $description = 'Inspect or prune expired provider file assets, context caches, and call-scope state';
 
     public function handle(

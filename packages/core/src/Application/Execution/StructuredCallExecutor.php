@@ -120,6 +120,7 @@ final readonly class StructuredCallExecutor
                 $db->transaction(fn () => $this->requests->interruptLocked(
                     $this->requests->get($operation->physicalCallId),
                     provedNotSent: $provedNotSent,
+                    transport: $outcome,
                 ));
             }
         } finally {

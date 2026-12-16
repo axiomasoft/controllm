@@ -12,6 +12,7 @@ use ControLlm\Contracts\Settings\RoutingSettingsProvider;
 use ControLlm\Domain\Dto\Reporting\UsageRow;
 use Illuminate\Console\Command;
 use LogicException;
+use Override;
 use Packman\Attributes\Api;
 use Symfony\Component\Console\Attribute\AsCommand;
 use UnexpectedValueException;
@@ -23,10 +24,12 @@ use UnexpectedValueException;
 #[AsCommand(name: 'llm:cost-report')]
 final class CostReportCommand extends Command
 {
+    #[Override]
     protected $signature = 'llm:cost-report
         {--days=7 : Report window in days}
         {--currency=USD : Provider account currency (3-letter ISO)}';
 
+    #[Override]
     protected $description = 'Report settled LLM costs and open financial reserves from the provider ledger';
 
     private string $currency = 'USD';
@@ -72,22 +75,34 @@ final class CostReportCommand extends Command
                 $row->cacheWrite30mTokens + $row->cacheWrite12hTokens,
                 $row->completionTokens,
                 $row->thinkingTokens,
-                $this->formatAmount($row->costMicros),
+                $row->billingMode === 'subscription_quota' ? '— (подписка)' : $this->formatAmount($row->costMicros),
                 $row->unknownCalls,
-                $this->formatAmount($row->reservedMicros),
+                $row->billingMode === 'subscription_quota' ? '— (подписка)' : $this->formatAmount($row->reservedMicros),
             ])->all(),
         );
 
-        $this->line(sprintf('Settled over %d d: %s', $days, $this->formatAmount($report->totalCostMicros)));
-        if ($currency === 'USD') {
-            $this->line(sprintf('%s at %.2f RUB/USD', $this->formatRub($report->totalCostMicros, $rubPerUsd), $rubPerUsd));
+        $hasMeteredRows = $report->rows->contains(static fn ($row): bool => $row->billingMode !== 'subscription_quota');
+        if ($hasMeteredRows) {
+            $this->line(sprintf('Settled over %d d: %s', $days, $this->formatAmount($report->totalCostMicros)));
+            if ($currency === 'USD') {
+                $this->line(sprintf('%s at %.2f RUB/USD', $this->formatRub($report->totalCostMicros, $rubPerUsd), $rubPerUsd));
+            }
+        } else {
+            $this->line(sprintf('Settled over %d d: — (подписка)', $days));
         }
 
-        if ($report->unknownCalls > 0 || $report->reservedMicros > 0) {
+        if ($hasMeteredRows) {
+            if ($report->unknownCalls > 0 || $report->reservedMicros > 0) {
+                $this->warn(sprintf(
+                    'Unresolved usage/charge: %d; reserved exposure: %s.',
+                    $report->unknownCalls,
+                    $this->formatAmount($report->reservedMicros),
+                ));
+            }
+        } elseif ($report->unknownCalls > 0) {
             $this->warn(sprintf(
-                'Unresolved usage/charge: %d; reserved exposure: %s.',
+                'Unresolved usage/charge: %d.',
                 $report->unknownCalls,
-                $this->formatAmount($report->reservedMicros),
             ));
         }
 
@@ -116,9 +131,9 @@ final class CostReportCommand extends Command
                 $row->provider,
                 $row->model,
                 $row->calls,
-                $this->formatAmount($row->costMicros),
+                $row->billingMode === 'subscription_quota' ? '— (подписка)' : $this->formatAmount($row->costMicros),
                 $row->unknownCalls,
-                $this->formatAmount($row->reservedMicros),
+                $row->billingMode === 'subscription_quota' ? '— (подписка)' : $this->formatAmount($row->reservedMicros),
             ], $dailyRows),
         );
     }
@@ -142,13 +157,18 @@ final class CostReportCommand extends Command
 
     private function formatRub(int $micros, float $rubPerUsd): string
     {
-        $rate = (string) $rubPerUsd;
-        if (! is_numeric($rate)) {
+        if (! is_finite($rubPerUsd) || $rubPerUsd <= 0.0) {
+            throw new UnexpectedValueException('usd_to_rub_rate must be a finite positive number.');
+        }
+
+        $rate = rtrim(rtrim(sprintf('%.8F', $rubPerUsd), '0'), '.');
+        if ($rate === '' || ! is_numeric($rate) || bccomp($rate, '0', 8) <= 0) {
             throw new UnexpectedValueException('usd_to_rub_rate must be numeric.');
         }
 
-        $rub = bcmul(num1: bcdiv(num1: (string) $micros, num2: '1000000', scale: 8), num2: $rate, scale: 4);
-        $rounded = bcdiv(bcadd($rub, '0.005', 4), '1', 2);
+        $rub = bcmul(num1: bcdiv(num1: (string) $micros, num2: '1000000', scale: 8), num2: $rate, scale: 8);
+        $half = bccomp($rub, '0', 8) < 0 ? '-0.005' : '0.005';
+        $rounded = bcdiv(bcadd($rub, $half, 8), '1', 2);
 
         return $rounded.' RUB';
     }

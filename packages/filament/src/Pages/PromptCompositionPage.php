@@ -29,12 +29,16 @@ use UnitEnum;
 #[Api(since: '1.0')]
 final class PromptCompositionPage extends Page
 {
+    #[Override]
     protected static ?string $slug = 'prompt-composition';
 
+    #[Override]
     protected static ?int $navigationSort = 20;
 
+    #[Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
+    #[Override]
     protected string $view = 'controllm::pages.prompt-composition-page';
 
     public string $documentType = DocumentTypeScope::Any->value;

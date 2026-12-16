@@ -26,12 +26,16 @@ use UnitEnum;
 #[Api(since: '1.0')]
 final class ProviderResource extends Resource
 {
+    #[Override]
     protected static ?string $slug = 'ai/providers';
 
+    #[Override]
     protected static ?string $model = Provider::class;
 
+    #[Override]
     protected static ?int $navigationSort = 10;
 
+    #[Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     #[Override]

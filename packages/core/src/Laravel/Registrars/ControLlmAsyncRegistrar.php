@@ -28,12 +28,13 @@ final class ControLlmAsyncRegistrar implements PackageRegistrar
     #[Override]
     public function register(Application $app): void
     {
+        $app->bindIf(AsyncOperationWake::class, NullAsyncOperationWake::class);
+
         $app->bind(AsyncOperationRepository::class, static fn (Application $app): AsyncOperationRepository => new AsyncOperationRepository(
             options: $app->make(ControLlmOptions::class),
             routingSettings: $app->make(RoutingSettingsProvider::class),
             cacheFactory: $app->bound(CacheFactory::class) ? $app->make(CacheFactory::class) : null,
+            wake: $app->make(AsyncOperationWake::class),
         ));
-
-        $app->bindIf(AsyncOperationWake::class, NullAsyncOperationWake::class);
     }
 }

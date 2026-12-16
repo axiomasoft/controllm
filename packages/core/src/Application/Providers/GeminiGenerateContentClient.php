@@ -239,7 +239,7 @@ final readonly class GeminiGenerateContentClient
             }
         }
 
-        $resolvedOrigin = rtrim($this->origin, '/');
+        $resolvedOrigin = rtrim($this->origin !== '' ? $this->origin : 'https://generativelanguage.googleapis.com', '/');
 
         return new ProviderWireRequest(
             operation: $plan,

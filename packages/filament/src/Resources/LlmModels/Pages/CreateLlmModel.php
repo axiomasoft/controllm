@@ -13,6 +13,7 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final class CreateLlmModel extends CreateRecord
 {
+    #[Override]
     protected static string $resource = LlmModelResource::class;
 
     /**

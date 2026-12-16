@@ -52,12 +52,16 @@ use Packman\Attributes\Api;
 ])]
 final class LlmAccountQuotaSnapshot extends Model
 {
+    #[Override]
     public $incrementing = false;
 
+    #[Override]
     public $timestamps = false;
 
+    #[Override]
     protected $primaryKey = 'account_id';
 
+    #[Override]
     protected $keyType = 'string';
 
     #[Override]

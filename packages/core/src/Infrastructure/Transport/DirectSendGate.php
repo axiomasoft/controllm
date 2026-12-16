@@ -67,6 +67,7 @@ final readonly class DirectSendGate implements ProviderSendGate
                     physicalCallId: $operation->physicalCallId,
                     apiKey: $apiKey,
                     latestStartNs: $latestStartNs,
+                    connection: $this->options->connection,
                 );
             });
         } catch (OperationDenied $e) {
@@ -102,13 +103,15 @@ final readonly class DirectSendGate implements ProviderSendGate
     {
         return match ($code) {
             'already_claimed' => ProviderSendDenial::AlreadyClaimed,
-            'pricing_or_reservation_expired', 'provider_budget', 'account_budget', 'financial_hold' => ProviderSendDenial::Financial,
-            'target_cooldown' => ProviderSendDenial::TargetCooldown,
-            'account_paused', 'paused' => ProviderSendDenial::Paused,
+            'pricing_or_reservation_expired', 'provider_budget', 'account_budget', 'financial_hold', 'account_policy_missing', 'budget_period_missing' => ProviderSendDenial::Financial,
+            'account_cooldown', 'target_cooldown' => ProviderSendDenial::TargetCooldown,
+            'account_paused', 'paused', 'billing_group_balance_exhausted', 'account_balance_exhausted', 'account_spend_limit_exceeded' => ProviderSendDenial::Paused,
             'rate_limit', 'rpm_limit', 'tpm_limit' => ProviderSendDenial::RateLimit,
             'capacity_wait', 'concurrency_limit' => ProviderSendDenial::CapacityWait,
-            'wire_fingerprint_mismatch', 'wire_mismatch' => ProviderSendDenial::WireMismatch,
-            'missing_provider_credential', 'provider_configuration_hold', 'account_auth_expired', 'account_disabled', 'account_retired', 'account_missing' => ProviderSendDenial::Configuration,
+            'sealed_wire_conflict', 'wire_fingerprint_mismatch', 'wire_mismatch' => ProviderSendDenial::WireMismatch,
+            'operation_identity_drift', 'authorization_revoked', 'financial_reservation_not_active', 'consumer_operation_drift', 'physical_call_missing' => ProviderSendDenial::Revoked,
+            'account_unknown_hold', 'account_exposure_hold' => ProviderSendDenial::PolicyReview,
+            'missing_provider_credential', 'proxyma_claim_authorizer_missing', 'provider_configuration_hold', 'account_auth_expired', 'account_disabled', 'account_retired', 'account_missing' => ProviderSendDenial::Configuration,
             default => ProviderSendDenial::PolicyReview,
         };
     }

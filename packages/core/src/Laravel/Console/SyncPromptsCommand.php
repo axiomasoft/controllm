@@ -6,6 +6,7 @@ namespace ControLlm\Laravel\Console;
 
 use ControLlm\Application\Prompts\PromptCanonSynchronizer;
 use Illuminate\Console\Command;
+use Override;
 use Packman\Attributes\Api;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -16,8 +17,10 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'llm:prompts:sync')]
 final class SyncPromptsCommand extends Command
 {
+    #[Override]
     protected $signature = 'llm:prompts:sync {--check : Check file-to-database drift without writing}';
 
+    #[Override]
     protected $description = 'Synchronize prompt canon markdown files into the ControLlm prompts table';
 
     public function handle(PromptCanonSynchronizer $synchronizer): int

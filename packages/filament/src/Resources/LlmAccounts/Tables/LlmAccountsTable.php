@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\Filament\Resources\LlmAccounts\Tables;
 
+use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Database\SchemaTables;
 use ControLlm\Filament\Resources\LlmAccounts\Actions\ActivateLlmAccountUiAction;
 use ControLlm\Filament\Resources\LlmAccounts\Actions\RecordAccountTopUpUiAction;
@@ -18,6 +19,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Packman\Attributes\Api;
 
@@ -28,15 +30,29 @@ final class LlmAccountsTable
     {
         return $table
             ->modifyQueryUsing(static function (Builder $query): Builder {
-                $accountsTable = SchemaTables::table('accounts');
-                $callsTable = SchemaTables::table('provider_calls');
-                $resTable = SchemaTables::table('budget_reservations');
-                $periodsTable = SchemaTables::table('budget_periods');
+                $connectionName = $query->getModel()->getConnectionName() ?? app(ControLlmOptions::class)->connection;
+                $db = DB::connection($connectionName);
+                $accountsTable = SchemaTables::table('accounts', $db);
+                $requestsTable = SchemaTables::table('provider_requests', $db);
+                $callsTable = SchemaTables::table('provider_calls', $db);
+                $resTable = SchemaTables::table('budget_reservations', $db);
+                $periodsTable = SchemaTables::table('budget_periods', $db);
 
-                $usage = DB::table($callsTable.' as c')
+                $usage = $db->table($callsTable.' as c')
+                    ->join($requestsTable.' as q', 'q.logical_request_id', '=', 'c.logical_request_id')
                     ->join($resTable.' as b', 'b.id', '=', 'c.reservation_id')
                     ->join($periodsTable.' as p', 'p.id', '=', 'b.period_id')
-                    ->whereColumn('p.account_id', $accountsTable.'.budget_account_id')
+                    ->whereRaw("c.outcome IS DISTINCT FROM 'not_sent'")
+                    ->where(static function (QueryBuilder $w) use ($accountsTable): void {
+                        $w->whereColumn(
+                            $w->raw("CASE WHEN (q.context_json->>'catalog_account_id') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN (q.context_json->>'catalog_account_id')::uuid END"),
+                            '=',
+                            $accountsTable.'.id',
+                        )->orWhere(static function (QueryBuilder $fallback) use ($accountsTable): void {
+                            $fallback->whereRaw("q.context_json->>'catalog_account_id' IS NULL")
+                                ->whereColumn('p.account_id', '=', $accountsTable.'.budget_account_id');
+                        });
+                    })
                     ->selectRaw("count(*) AS total_calls,
                         coalesce(sum((c.usage->>'uncached_input')::bigint + (c.usage->>'cached_input')::bigint) FILTER (WHERE c.usage IS NOT NULL AND c.usage_status<>'unknown'), 0)::bigint AS total_input_tokens,
                         coalesce(sum((c.usage->>'output')::bigint + coalesce((c.usage->>'thinking')::bigint, 0)) FILTER (WHERE c.usage IS NOT NULL AND c.usage_status<>'unknown'), 0)::bigint AS total_output_tokens");

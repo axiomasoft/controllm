@@ -7,6 +7,7 @@ namespace ControLlm\Laravel\Console;
 use ControLlm\Application\Billing\ProviderBillingSyncService;
 use ControLlm\Contracts\Security\CredentialResolver;
 use Illuminate\Console\Command;
+use Override;
 use Packman\Attributes\Api;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -17,8 +18,10 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'llm:billing:sync')]
 final class SyncProviderBillingCommand extends Command
 {
+    #[Override]
     protected $signature = 'llm:billing:sync {--days=7 : Reconciliation window in days (1..180)}';
 
+    #[Override]
     protected $description = 'Synchronize LLM account spend from provider billing APIs and evaluate spend guards';
 
     public function handle(ProviderBillingSyncService $billingSync, CredentialResolver $credentials): int

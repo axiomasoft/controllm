@@ -21,6 +21,7 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final class LlmSpendChartWidget extends ChartWidget
 {
+    #[Override]
     public ?string $filter = '30';
 
     private ?UsageReport $cachedReport = null;
@@ -81,7 +82,9 @@ final class LlmSpendChartWidget extends ChartWidget
     protected function getData(): array
     {
         /** @var Collection<int, UsageRow> $rows */
-        $rows = collect($this->report()->rows);
+        $rows = collect($this->report()->rows)
+            ->reject(static fn (UsageRow $row): bool => $row->billingMode === 'subscription_quota')
+            ->values();
 
         $labels = array_values($rows
             ->pluck('day')
@@ -105,20 +108,21 @@ final class LlmSpendChartWidget extends ChartWidget
             }
 
             /** @var Collection<int, UsageRow> $seriesRows */
+            /** @var array<string, numeric-string> $costByDay */
             $costByDay = [];
             foreach ($seriesRows as $row) {
                 if ($row->day !== null) {
-                    $costByDay[$row->day->toDateString()] = $row;
+                    $dayKey = $row->day->toDateString();
+                    $costByDay[$dayKey] = bcadd($costByDay[$dayKey] ?? '0', (string) $row->costMicros, 0);
                 }
             }
 
             $data = [];
             foreach ($labels as $day) {
-                $row = $costByDay[$day] ?? null;
-                $micros = $row === null ? 0 : $row->costMicros;
-                $roundedMicros = $micros >= 0
-                    ? bcadd((string) $micros, '50', 0)
-                    : bcsub((string) $micros, '50', 0);
+                $micros = $costByDay[$day] ?? '0';
+                $roundedMicros = bccomp($micros, '0', 0) >= 0
+                    ? bcadd($micros, '50', 0)
+                    : bcsub($micros, '50', 0);
                 $data[] = (float) bcdiv($roundedMicros, '1000000', 4);
             }
 
@@ -149,6 +153,7 @@ final class LlmSpendChartWidget extends ChartWidget
             byDay: true,
             byProvider: true,
             byModel: true,
+            byBillingMode: true,
         );
     }
 }

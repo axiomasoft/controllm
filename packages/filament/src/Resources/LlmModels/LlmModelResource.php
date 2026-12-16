@@ -27,14 +27,19 @@ use UnitEnum;
 #[Api(since: '1.0')]
 final class LlmModelResource extends Resource
 {
+    #[Override]
     protected static ?string $slug = 'ai/llm-models';
 
+    #[Override]
     protected static ?string $model = LlmModel::class;
 
+    #[Override]
     protected static ?int $navigationSort = 20;
 
+    #[Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCpuChip;
 
+    #[Override]
     protected static ?string $recordTitleAttribute = 'display_name';
 
     #[Override]

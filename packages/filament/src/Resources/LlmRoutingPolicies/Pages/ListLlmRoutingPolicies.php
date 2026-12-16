@@ -13,6 +13,7 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final class ListLlmRoutingPolicies extends ListRecords
 {
+    #[Override]
     protected static string $resource = LlmRoutingPolicyResource::class;
 
     #[Override]

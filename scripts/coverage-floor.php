@@ -94,10 +94,11 @@ final readonly class CoverageFloorCheck
     }
 }
 
-$arguments = array_slice($argv, 1);
+$rawArgv = $_SERVER['argv'] ?? [];
+$arguments = is_array($rawArgv) ? array_values(array_slice($rawArgv, 1)) : [];
 $clover = $arguments[0] ?? null;
 $summaryIndex = array_search('--summary', $arguments, true);
-$summary = $summaryIndex === false ? null : ($arguments[$summaryIndex + 1] ?? null);
+$summary = is_int($summaryIndex) ? ($arguments[$summaryIndex + 1] ?? null) : null;
 if (! is_string($clover) || str_starts_with($clover, '--') || ($summaryIndex !== false && ! is_string($summary))) {
     fwrite(STDERR, "Usage: php scripts/coverage-floor.php <clover.xml> [--summary <file>]\n");
     exit(2);

@@ -643,7 +643,7 @@ final readonly class ReceiptStore
 
         $slice = substr($storedBytes, $fcsOffset, $fcsBytes);
         $declaredSize = match ($fcsBytes) {
-            1 => ord($slice),
+            1 => ord($slice[0]),
             2 => (($u = unpack('v', $slice)) !== false && is_int($u[1] ?? null)) ? $u[1] + 256 : -1,
             4 => (($u = unpack('V', $slice)) !== false && is_int($u[1] ?? null)) ? $u[1] : -1,
             8 => (($u = unpack('P', $slice)) !== false && is_int($u[1] ?? null)) ? $u[1] : -1,

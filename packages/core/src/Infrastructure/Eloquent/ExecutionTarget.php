@@ -63,8 +63,10 @@ final class ExecutionTarget extends Model
 {
     public const array UNAVAILABLE_FOR_NEW_RUNS = ['disabled', 'auth_expired', 'balance_exhausted', 'quota_exhausted'];
 
+    #[Override]
     public $incrementing = false;
 
+    #[Override]
     protected $keyType = 'string';
 
     #[Override]

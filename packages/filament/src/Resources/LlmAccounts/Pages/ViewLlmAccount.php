@@ -15,6 +15,7 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final class ViewLlmAccount extends ViewRecord
 {
+    #[Override]
     protected static string $resource = LlmAccountResource::class;
 
     #[Override]

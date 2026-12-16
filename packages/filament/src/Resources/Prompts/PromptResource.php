@@ -29,12 +29,16 @@ use UnitEnum;
 #[Api(since: '1.0')]
 final class PromptResource extends Resource
 {
+    #[Override]
     protected static ?string $slug = 'ai/prompts';
 
+    #[Override]
     protected static ?string $model = Prompt::class;
 
+    #[Override]
     protected static ?int $navigationSort = 10;
 
+    #[Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     #[Override]

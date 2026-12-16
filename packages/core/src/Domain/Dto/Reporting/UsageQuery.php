@@ -25,6 +25,7 @@ final readonly class UsageQuery
         public bool $byModel = false,
         public bool $byPurpose = false,
         public string $currency = 'USD',
+        public bool $byBillingMode = false,
     ) {
         if (preg_match('/^[A-Z]{3}$/D', $currency) !== 1) {
             throw new InvalidArgumentException('Invalid usage currency.');
@@ -43,6 +44,7 @@ final readonly class UsageQuery
             $this->byProvider ? 'provider' : null,
             $this->byModel ? 'model' : null,
             $this->byPurpose ? 'purpose' : null,
+            $this->byBillingMode ? 'billing_mode' : null,
         ]));
     }
 }

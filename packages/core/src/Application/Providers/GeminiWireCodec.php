@@ -36,20 +36,15 @@ final readonly class GeminiWireCodec implements ProviderWireCodec
 
         // An empty origin means "provider default", as in the OpenAI codecs; passing '' through
         // would build a relative endpoint that ProviderWireRequest rejects.
+        $resolvedOrigin = $origin !== '' ? $origin : 'https://generativelanguage.googleapis.com';
+
         if ($surface === 'interactions') {
             $plan->generation?->capabilities?->assertContext($plan->context, 'interactions');
-            $interactions = $origin === ''
-                ? new GeminiInteractionsClient(wireOptions: $this->wireOptions)
-                : new GeminiInteractionsClient($origin, $this->wireOptions);
 
-            return $interactions->compileGeneration($plan, $origin);
+            return new GeminiInteractionsClient($resolvedOrigin, $this->wireOptions)->compileGeneration($plan, $resolvedOrigin);
         }
 
-        $generateContent = $origin === ''
-            ? new GeminiGenerateContentClient(wireOptions: $this->wireOptions)
-            : new GeminiGenerateContentClient($origin, $this->wireOptions);
-
-        return $generateContent->compile($plan);
+        return new GeminiGenerateContentClient($resolvedOrigin, $this->wireOptions)->compile($plan);
     }
 
     #[Override]

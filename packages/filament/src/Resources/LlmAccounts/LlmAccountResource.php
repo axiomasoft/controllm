@@ -31,14 +31,19 @@ use UnitEnum;
 #[Api(since: '1.0')]
 final class LlmAccountResource extends Resource
 {
+    #[Override]
     protected static ?string $slug = 'ai/llm-accounts';
 
+    #[Override]
     protected static ?string $model = LlmAccount::class;
 
+    #[Override]
     protected static ?int $navigationSort = 30;
 
+    #[Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedKey;
 
+    #[Override]
     protected static ?string $recordTitleAttribute = 'label';
 
     #[Override]

@@ -14,12 +14,14 @@ use ControLlm\Domain\Dto\Billing\BillingSyncResult;
 use ControLlm\Domain\Dto\Billing\OpenAiCostBucket;
 use ControLlm\Domain\Dto\Requests\CostMath;
 use ControLlm\Domain\Dto\Requests\FinancialAmount;
+use ControLlm\Errors\CurrencyConversionUnavailableException;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Repositories\Catalog\LlmAccountRepository;
 use ControLlm\Infrastructure\Security\DefaultSecretRedactor;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use OverflowException;
 use Packman\Attributes\Api;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
@@ -141,85 +143,108 @@ final readonly class ProviderBillingSyncService
                 continue;
             }
 
-            $remainingMicros = $this->spendReader->accountRemainingMicros($account);
-            if ($remainingMicros !== null) {
-                if (bccomp($remainingMicros, '0', 0) <= 0) {
-                    if ($account->billing_group_id !== null && $account->billing_group_id !== '') {
-                        $this->accounts->markBillingGroupBalanceExhausted($account->id, 'balance_exhausted_guard', $account->billing_group_id);
-                    } else {
-                        $this->accounts->markAccountBalanceExhausted($account->id, 'balance_exhausted_guard');
+            try {
+                $remainingMicros = $this->spendReader->accountRemainingMicros($account);
+                if ($remainingMicros !== null) {
+                    if (bccomp($remainingMicros, '0', 0) <= 0) {
+                        if ($account->billing_group_id !== null && $account->billing_group_id !== '') {
+                            $this->accounts->markBillingGroupBalanceExhausted($account->id, 'balance_exhausted_guard', $account->billing_group_id);
+                        } else {
+                            $this->accounts->markAccountBalanceExhausted($account->id, 'balance_exhausted_guard');
+                        }
+                        $paused[] = $account->id;
+                        $this->alerts?->notifySpendGuardPaused(
+                            dedupKey: 'spend_guard_balance:'.(($account->billing_group_id !== null && $account->billing_group_id !== '') ? $account->billing_group_id : $account->id),
+                            title: "Account deposit exhausted: {$account->label}",
+                            details: sprintf(
+                                'Remaining balance %s <= $0.00; account%s paused.',
+                                self::formatUsd($remainingMicros),
+                                $account->billing_group_id !== null && $account->billing_group_id !== '' ? " and billing group {$account->billing_group_id}" : '',
+                            ),
+                        );
+
+                        continue;
                     }
-                    $paused[] = $account->id;
-                    $this->alerts?->notifySpendGuardPaused(
-                        dedupKey: 'spend_guard_balance:'.(($account->billing_group_id !== null && $account->billing_group_id !== '') ? $account->billing_group_id : $account->id),
-                        title: "Account deposit exhausted: {$account->label}",
-                        details: sprintf(
-                            'Estimated remaining balance %s <= $0.00; account%s paused.',
-                            self::formatUsd($remainingMicros),
-                            $account->billing_group_id !== null && $account->billing_group_id !== '' ? " and billing group {$account->billing_group_id}" : '',
-                        ),
-                    );
 
-                    continue;
+                    if (bccomp($remainingMicros, $lowCritMicros, 0) <= 0) {
+                        $lowBalance[] = $account->id;
+                        $this->alerts?->notifyLowBalance($account->id, $account->label, bcdiv($remainingMicros, '1000000', 2), critical: true);
+                    } elseif (bccomp($remainingMicros, $lowWarnMicros, 0) <= 0) {
+                        $lowBalance[] = $account->id;
+                        $this->alerts?->notifyLowBalance($account->id, $account->label, bcdiv($remainingMicros, '1000000', 2), critical: false);
+                    }
                 }
 
-                if (bccomp($remainingMicros, $lowCritMicros, 0) <= 0) {
-                    $lowBalance[] = $account->id;
-                    $this->alerts?->notifyLowBalance($account->id, $account->label, bcdiv($remainingMicros, '1000000', 2), critical: true);
-                } elseif (bccomp($remainingMicros, $lowWarnMicros, 0) <= 0) {
-                    $lowBalance[] = $account->id;
-                    $this->alerts?->notifyLowBalance($account->id, $account->label, bcdiv($remainingMicros, '1000000', 2), critical: false);
+                if ($account->ten_min_spend_guard_micros !== null) {
+                    $tenMinSpent = $this->spendReader->accountTenMinSpentMicros($account, $clock);
+                    $guardLimit = (string) $account->ten_min_spend_guard_micros;
+                    if (bccomp($tenMinSpent, $guardLimit, 0) >= 0) {
+                        $this->accounts->markSpendLimitExceeded($account->id, 'ten_min_spend_guard_exceeded', $account->billing_group_id);
+                        $paused[] = $account->id;
+                        $this->alerts?->notifySpendGuardPaused(
+                            dedupKey: 'ten_min_spend_guard:'.(($account->billing_group_id !== null && $account->billing_group_id !== '') ? $account->billing_group_id : $account->id),
+                            title: "10-minute spend guard triggered for {$account->label}",
+                            details: sprintf('10-minute spend %s >= threshold %s; account paused.', self::formatUsd($tenMinSpent), self::formatUsd($guardLimit)),
+                        );
+
+                        continue;
+                    }
                 }
-            }
 
-            if ($account->ten_min_spend_guard_micros !== null) {
-                $tenMinSpent = $this->spendReader->accountTenMinSpentMicros($account, $clock);
-                $guardLimit = (string) $account->ten_min_spend_guard_micros;
-                if (bccomp($tenMinSpent, $guardLimit, 0) >= 0) {
-                    $this->accounts->markSpendLimitExceeded($account->id, 'ten_min_spend_guard_exceeded', $account->billing_group_id);
-                    $paused[] = $account->id;
-                    $this->alerts?->notifySpendGuardPaused(
-                        dedupKey: 'ten_min_spend_guard:'.(($account->billing_group_id !== null && $account->billing_group_id !== '') ? $account->billing_group_id : $account->id),
-                        title: "10-minute spend guard triggered for {$account->label}",
-                        details: sprintf('10-minute spend %s >= threshold %s; account paused.', self::formatUsd($tenMinSpent), self::formatUsd($guardLimit)),
-                    );
+                $hourlyGuard = $this->extractHourlyBudgetMicros($account);
+                if ($hourlyGuard !== null) {
+                    $hourlySpent = $this->spendReader->accountHourlySpentMicros($account, $clock);
+                    if (bccomp($hourlySpent, $hourlyGuard, 0) >= 0) {
+                        $this->accounts->markSpendLimitExceeded($account->id, 'hourly_budget_exceeded');
+                        $paused[] = $account->id;
+                        $this->alerts?->notifySpendGuardPaused(
+                            dedupKey: 'hourly_spend_guard:'.$account->id,
+                            title: "Hourly budget exceeded for {$account->label}",
+                            details: sprintf('Hourly spend %s >= limit %s; account paused.', self::formatUsd($hourlySpent), self::formatUsd($hourlyGuard)),
+                        );
 
-                    continue;
+                        continue;
+                    }
                 }
-            }
 
-            $hourlyGuard = $this->extractHourlyBudgetMicros($account);
-            if ($hourlyGuard !== null) {
-                $hourlySpent = $this->spendReader->accountHourlySpentMicros($account, $clock);
-                if (bccomp($hourlySpent, $hourlyGuard, 0) >= 0) {
-                    $this->accounts->markSpendLimitExceeded($account->id, 'hourly_budget_exceeded');
-                    $paused[] = $account->id;
-                    $this->alerts?->notifySpendGuardPaused(
-                        dedupKey: 'hourly_spend_guard:'.$account->id,
-                        title: "Hourly budget exceeded for {$account->label}",
-                        details: sprintf('Hourly spend %s >= limit %s; account paused.', self::formatUsd($hourlySpent), self::formatUsd($hourlyGuard)),
-                    );
-
-                    continue;
+                if ($account->daily_budget_micros !== null) {
+                    $dailySpent = $this->spendReader->accountDailySpentMicros($account, $clock);
+                    $dailyLimit = (string) $account->daily_budget_micros;
+                    if (bccomp($dailySpent, $dailyLimit, 0) >= 0) {
+                        $this->accounts->markSpendLimitExceeded($account->id, 'daily_budget_exceeded');
+                        $paused[] = $account->id;
+                        $this->alerts?->notifySpendGuardPaused(
+                            dedupKey: 'daily_budget_guard:'.$account->id,
+                            title: "Daily budget exceeded for {$account->label}",
+                            details: sprintf('Daily spend %s >= limit %s; account paused.', self::formatUsd($dailySpent), self::formatUsd($dailyLimit)),
+                        );
+                    }
                 }
-            }
-
-            if ($account->daily_budget_micros !== null) {
-                $dailySpent = $this->spendReader->accountDailySpentMicros($account, $clock);
-                $dailyLimit = (string) $account->daily_budget_micros;
-                if (bccomp($dailySpent, $dailyLimit, 0) >= 0) {
-                    $this->accounts->markSpendLimitExceeded($account->id, 'daily_budget_exceeded');
-                    $paused[] = $account->id;
-                    $this->alerts?->notifySpendGuardPaused(
-                        dedupKey: 'daily_budget_guard:'.$account->id,
-                        title: "Daily budget exceeded for {$account->label}",
-                        details: sprintf('Daily spend %s >= limit %s; account paused.', self::formatUsd($dailySpent), self::formatUsd($dailyLimit)),
-                    );
-                }
+            } catch (CurrencyConversionUnavailableException $conversionError) {
+                $this->reportUnconvertibleSpend(
+                    event: 'llm.account_spend_unsupported_currency',
+                    dedupKey: 'account_spend_unsupported_currency:'.$account->id,
+                    title: "Account spend in unconvertible currency: {$account->label}",
+                    context: ['account_id' => $account->id, 'account_label' => $account->label],
+                    exception: $conversionError,
+                );
             }
         }
 
-        $globalDailySpent = $this->spendReader->globalDailySpentMicros($clock);
+        $globalDailySpent = null;
+        try {
+            $globalDailySpent = $this->spendReader->globalDailySpentMicros($clock);
+        } catch (CurrencyConversionUnavailableException $conversionError) {
+            $globalDailySpent = $conversionError->convertibleUsdMicros;
+            $this->reportUnconvertibleSpend(
+                event: 'llm.global_daily_spend_unsupported_currency',
+                dedupKey: 'global_daily_spend_unsupported_currency',
+                title: 'Global daily LLM spend includes unconvertible currency',
+                context: ['scope' => 'global_daily'],
+                exception: $conversionError,
+            );
+        }
+
         if (bccomp($globalDailySpent, $globalDailyCapMicros, 0) >= 0) {
             /** @var EloquentCollection<int, LlmAccount> $remainingActive */
             $remainingActive = LlmAccount::on($connName)
@@ -244,16 +269,38 @@ final readonly class ProviderBillingSyncService
 
         $usdToRubRate = $budgetSettings['usd_to_rub_rate'];
         foreach ($this->spendReader->unknownExposureByAccountCurrency() as $exposure) {
-            $nativeAmount = bcdiv($exposure['amount_micros'], '1000000', 8);
-            $normalizedUsd = AccountSpendWindowReader::normalizeAmountToUsd(
+            $nativeAmount = FinancialAmount::normalize(bcdiv($exposure['amount_micros'], '1000000', 8));
+            $normalizedUsdMicros = UsdCurrencyConverter::toUsdMicros(
                 $nativeAmount,
                 $exposure['currency'],
                 $usdToRubRate,
+                ceil: true,
             );
-            if ($normalizedUsd === null) {
+            if ($normalizedUsdMicros === null) {
+                if (bccomp($exposure['amount_micros'], '0', 0) > 0) {
+                    try {
+                        $this->logger?->warning('llm.unknown_exposure_unsupported_currency', [
+                            'account_id' => $exposure['account_id'],
+                            'currency' => $exposure['currency'],
+                            'amount_micros' => $exposure['amount_micros'],
+                        ]);
+                    } catch (Throwable) {
+                    }
+                    $this->alerts?->notifySpendGuardPaused(
+                        dedupKey: sprintf('unknown_exposure_unsupported_currency:%s:%s', $exposure['account_id'], $exposure['currency']),
+                        title: sprintf('LLM unknown exposure in unconvertible currency (%s / %s)', $exposure['account_id'], $exposure['currency']),
+                        details: sprintf(
+                            'Unresolved unknown reservations for (%s, %s): %s %s cannot be converted to USD.',
+                            $exposure['account_id'],
+                            $exposure['currency'],
+                            bcdiv($exposure['amount_micros'], '1000000', 2),
+                            $exposure['currency'],
+                        ),
+                    );
+                }
+
                 continue;
             }
-            $normalizedUsdMicros = (string) CostMath::usdStringToMicros($normalizedUsd);
             if (bccomp($normalizedUsdMicros, $unknownExposureCapMicros, 0) >= 0) {
                 $formattedExposure = $exposure['currency'] === 'USD'
                     ? self::formatUsd($exposure['amount_micros'])
@@ -409,6 +456,9 @@ final readonly class ProviderBillingSyncService
                 }
 
                 $nextReported = bcadd($openingMicros, $bucketTotalMicros, 0);
+                if (bccomp($nextReported, (string) PHP_INT_MAX, 0) > 0) {
+                    throw new OverflowException('Provider-reported spend exceeds 64-bit integer microUSD range.');
+                }
 
                 $lockedConfig['daily_cost_buckets'] = $updatedBuckets;
                 $lockedAccount->provider_reported_spent_micros = (int) $nextReported;
@@ -424,7 +474,19 @@ final readonly class ProviderBillingSyncService
             }
             $reconciled[] = $merged->id;
 
-            $windowLedgerMicros = $this->spendReader->accountWindowLedgerSpentMicros($account, $windowStart, $clock);
+            try {
+                $windowLedgerMicros = $this->spendReader->accountWindowLedgerSpentMicros($account, $windowStart, $clock);
+            } catch (CurrencyConversionUnavailableException $conversionError) {
+                $this->reportUnconvertibleSpend(
+                    event: 'llm.openai_reconcile_unsupported_currency',
+                    dedupKey: 'openai_reconcile_unsupported_currency:'.$account->id,
+                    title: "OpenAI reconciliation skipped unconvertible currency for {$account->label}",
+                    context: ['account_id' => $account->id, 'account_label' => $account->label],
+                    exception: $conversionError,
+                );
+
+                continue;
+            }
             $base = bccomp($windowLedgerMicros, $reportedWindowMicros, 0) >= 0
                 ? $windowLedgerMicros
                 : $reportedWindowMicros;
@@ -519,6 +581,41 @@ final readonly class ProviderBillingSyncService
         $pos = strpos($value, '.');
 
         return $pos === false ? 0 : strlen($value) - $pos - 1;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function reportUnconvertibleSpend(
+        string $event,
+        string $dedupKey,
+        string $title,
+        array $context,
+        CurrencyConversionUnavailableException $exception,
+    ): void {
+        $parts = [];
+        foreach ($exception->unconvertibleAmounts as $currency => $amount) {
+            $parts[] = sprintf('%s %s', bcdiv($amount, '1', 2), $currency);
+        }
+        $summary = implode(', ', $parts);
+
+        try {
+            $this->logger?->warning($event, [
+                ...$context,
+                'unconvertible_amounts' => $exception->unconvertibleAmounts,
+                'convertible_usd_micros' => $exception->convertibleUsdMicros,
+            ]);
+        } catch (Throwable) {
+        }
+
+        $this->alerts?->notifySpendGuardPaused(
+            dedupKey: $dedupKey,
+            title: $title,
+            details: sprintf(
+                'Ledger contains non-zero spend in currencies without USD conversion (%s); USD-denominated limits fail closed until resolved.',
+                $summary,
+            ),
+        );
     }
 
     /**

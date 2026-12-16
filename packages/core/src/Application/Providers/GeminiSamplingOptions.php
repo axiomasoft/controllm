@@ -46,7 +46,16 @@ final readonly class GeminiSamplingOptions
         }
 
         $decimal = (string) $value;
+        if (preg_match('/^\d+(?:\.\d+)?$/D', $decimal) !== 1 || ! is_numeric($decimal)) {
+            return false;
+        }
 
-        return is_numeric($decimal) && bccomp($decimal, $min, 6) >= 0 && bccomp($decimal, $max, 6) <= 0;
+        $dotPos = strpos($decimal, '.');
+        $scale = $dotPos === false ? 0 : strlen($decimal) - $dotPos - 1;
+        if ($scale > 18) {
+            return false;
+        }
+
+        return bccomp($decimal, $min, $scale) >= 0 && bccomp($decimal, $max, $scale) <= 0;
     }
 }

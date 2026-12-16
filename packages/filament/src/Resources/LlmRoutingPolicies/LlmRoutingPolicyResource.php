@@ -28,12 +28,16 @@ use UnitEnum;
 #[Api(since: '1.0')]
 final class LlmRoutingPolicyResource extends Resource
 {
+    #[Override]
     protected static ?string $slug = 'ai/llm-routing-policies';
 
+    #[Override]
     protected static ?string $model = LlmRoutingPolicy::class;
 
+    #[Override]
     protected static ?int $navigationSort = 10;
 
+    #[Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
 
     #[Override]

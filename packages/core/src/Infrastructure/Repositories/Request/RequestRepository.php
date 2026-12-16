@@ -7,8 +7,11 @@ namespace ControLlm\Infrastructure\Repositories\Request;
 use Carbon\CarbonImmutable;
 use ControLlm\Application\Billing\AccountSpendWindowReader;
 use ControLlm\Application\Billing\BudgetGuardPolicy;
+use ControLlm\Application\Billing\UsdCurrencyConverter;
 use ControLlm\Application\Execution\ProviderCodecs;
+use ControLlm\Application\Execution\ProviderFailureFacts;
 use ControLlm\Application\Execution\ProviderOperationPlan;
+use ControLlm\Application\Execution\ProviderTransportOutcome;
 use ControLlm\Application\Execution\ProviderWireRequest;
 use ControLlm\Application\Execution\ReceiptStore;
 use ControLlm\Application\Providers\GeminiAssetReceiptPolicy;
@@ -35,6 +38,7 @@ use ControLlm\Domain\Dto\Routing\RetryCandidate;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Domain\Enums\ReceiptOutcome;
 use ControLlm\Domain\Enums\StaleReservationRelease;
+use ControLlm\Errors\CurrencyConversionUnavailableException;
 use ControLlm\Errors\OperationDenied;
 use ControLlm\Infrastructure\Database\DatabaseClock;
 use ControLlm\Infrastructure\Database\TransactionGuard;
@@ -165,48 +169,83 @@ final readonly class RequestRepository
         }
 
         $ordinal = $this->assertRetryEligibleLocked($request, $requestId, $prior, $plan, $wire);
+
+        $effectiveBillingMode = $plan->context->billingMode
+            ?? (is_string($plan->context->options['billing_mode'] ?? null) ? $plan->context->options['billing_mode'] : null)
+            ?? $catalogAccount?->billing_mode;
+        if ($effectiveBillingMode === 'subscription_quota' && self::hasNonZeroMonetaryPricing($plan->pricing)) {
+            throw new OperationDenied('subscription_quota_monetary_charge_prohibited');
+        }
+
         $this->finance->assertSendEligible($account, $plan->pricing->upperBound);
         if (bccomp($plan->pricing->upperBound, $period->decimal('available'), 8) > 0) {
             throw new OperationDenied('provider_budget');
         }
 
-        $upperBoundMicros = CostMath::usdStringToMicros(FinancialAmount::normalize($plan->pricing->upperBound));
-        if ($catalogAccount !== null && $catalogAccount->billing_mode === 'metered_api' && $upperBoundMicros > 0) {
-            $spendReader = $this->spendReader ?? new AccountSpendWindowReader($this->options);
-            $budgetSettings = $this->budgetPolicy->resolve($this->settings);
-            $upperMicrosStr = (string) $upperBoundMicros;
-
-            $maxPerScopeMicros = (string) CostMath::usdStringToMicros(FinancialAmount::normalize($budgetSettings['max_cost_per_scope_usd']));
-            $scopeSpentMicros = $effectiveScopeKey !== null
-                ? $spendReader->scopeSpentMicros($effectiveScopeKey)
-                : '0';
-            if (bccomp(bcadd($scopeSpentMicros, $upperMicrosStr, 0), $maxPerScopeMicros, 0) > 0) {
-                throw new OperationDenied('max_cost_per_document_exceeded');
-            }
-
-            $remainingMicros = $spendReader->accountRemainingMicros($catalogAccount);
-            if ($remainingMicros !== null && bccomp($remainingMicros, $upperMicrosStr, 0) < 0) {
-                throw new OperationDenied('provider_budget');
-            }
-
-            if ($catalogAccount->daily_budget_micros !== null) {
-                $dailySpent = $spendReader->accountDailySpentMicros($catalogAccount, $now);
-                if (bccomp(bcadd($dailySpent, $upperMicrosStr, 0), (string) $catalogAccount->daily_budget_micros, 0) > 0) {
+        $budgetSettings = $this->budgetPolicy->resolve($this->settings);
+        $fxRate = UsdCurrencyConverter::formatRate($budgetSettings['usd_to_rub_rate']);
+        $upperBoundNative = FinancialAmount::normalize($plan->pricing->upperBound);
+        $upperBoundUsdMicros = 0;
+        /** @var numeric-string $upperMicrosStr */
+        $upperMicrosStr = '0';
+        if (bccomp($upperBoundNative, '0', 8) > 0) {
+            $convertedUpperMicros = UsdCurrencyConverter::toUsdMicros(
+                $upperBoundNative,
+                $plan->pricing->currency,
+                $fxRate ?? '',
+                ceil: true,
+            );
+            if ($convertedUpperMicros === null) {
+                if ($catalogAccount !== null) {
+                    throw new OperationDenied('unsupported_currency_conversion');
+                }
+            } else {
+                if (bccomp($convertedUpperMicros, (string) PHP_INT_MAX, 0) > 0) {
                     throw new OperationDenied('provider_budget');
                 }
+                $upperMicrosStr = $convertedUpperMicros;
+                $upperBoundUsdMicros = (int) $convertedUpperMicros;
             }
+        }
 
-            $globalCapMicros = (string) CostMath::usdStringToMicros(FinancialAmount::normalize($budgetSettings['global_daily_spend_cap_usd']));
-            $globalDaily = $spendReader->globalDailySpentMicros($now);
-            if (bccomp(bcadd($globalDaily, $upperMicrosStr, 0), $globalCapMicros, 0) > 0) {
-                throw new OperationDenied('provider_budget');
-            }
+        if ($catalogAccount !== null && $catalogAccount->billing_mode === 'metered_api' && $upperBoundUsdMicros > 0) {
+            $spendReader = $this->spendReader ?? new AccountSpendWindowReader($this->options, $this->settings, $this->budgetPolicy);
 
-            if ($catalogAccount->ten_min_spend_guard_micros !== null) {
-                $tenMinSpent = $spendReader->accountTenMinSpentMicros($catalogAccount, $now);
-                if (bccomp(bcadd($tenMinSpent, $upperMicrosStr, 0), (string) $catalogAccount->ten_min_spend_guard_micros, 0) > 0) {
+            try {
+                $maxPerScopeMicros = (string) CostMath::usdStringToMicros(FinancialAmount::normalize($budgetSettings['max_cost_per_scope_usd']));
+                $scopeSpentMicros = $effectiveScopeKey !== null
+                    ? $spendReader->scopeSpentMicros($effectiveScopeKey)
+                    : '0';
+                if (bccomp(bcadd($scopeSpentMicros, $upperMicrosStr, 0), $maxPerScopeMicros, 0) > 0) {
+                    throw new OperationDenied('max_cost_per_document_exceeded');
+                }
+
+                $remainingMicros = $spendReader->accountRemainingMicros($catalogAccount);
+                if ($remainingMicros !== null && bccomp($remainingMicros, $upperMicrosStr, 0) < 0) {
                     throw new OperationDenied('provider_budget');
                 }
+
+                if ($catalogAccount->daily_budget_micros !== null) {
+                    $dailySpent = $spendReader->accountDailySpentMicros($catalogAccount, $now);
+                    if (bccomp(bcadd($dailySpent, $upperMicrosStr, 0), (string) $catalogAccount->daily_budget_micros, 0) > 0) {
+                        throw new OperationDenied('provider_budget');
+                    }
+                }
+
+                $globalCapMicros = (string) CostMath::usdStringToMicros(FinancialAmount::normalize($budgetSettings['global_daily_spend_cap_usd']));
+                $globalDaily = $spendReader->globalDailySpentMicros($now);
+                if (bccomp(bcadd($globalDaily, $upperMicrosStr, 0), $globalCapMicros, 0) > 0) {
+                    throw new OperationDenied('provider_budget');
+                }
+
+                if ($catalogAccount->ten_min_spend_guard_micros !== null) {
+                    $tenMinSpent = $spendReader->accountTenMinSpentMicros($catalogAccount, $now);
+                    if (bccomp(bcadd($tenMinSpent, $upperMicrosStr, 0), (string) $catalogAccount->ten_min_spend_guard_micros, 0) > 0) {
+                        throw new OperationDenied('provider_budget');
+                    }
+                }
+            } catch (CurrencyConversionUnavailableException) {
+                throw new OperationDenied('unsupported_currency_conversion');
             }
         }
 
@@ -242,16 +281,23 @@ final readonly class RequestRepository
             ],
         );
 
+        $storedPricingSnapshotJson = self::encodeStoredPricingSnapshot(
+            snapshot: $plan->pricing,
+            catalogAccountId: $catalogAccount?->id,
+            reservedUsdMicros: $catalogAccount !== null && $effectiveBillingMode !== 'subscription_quota' ? $upperBoundUsdMicros : null,
+            fxRate: strtoupper($plan->pricing->currency) === 'RUB' ? $fxRate : null,
+        );
+
         $db->insert(
             "INSERT INTO {$reservationsTable}(id,operation_id,period_id,upper_bound,state,pricing_snapshot,pricing_snapshot_schema_version)
              VALUES (?,?,?,?,'reserved',?::jsonb,?)",
-            [$reservation, $physical, $periodId, $plan->pricing->upperBound, $plan->pricing->json, $plan->pricing->schemaVersion],
+            [$reservation, $physical, $periodId, $plan->pricing->upperBound, $storedPricingSnapshotJson, $plan->pricing->schemaVersion],
         );
         $db->update("UPDATE {$periodsTable} SET reserved=reserved+? WHERE id=?", [$plan->pricing->upperBound, $periodId]);
-        if ($catalogAccount !== null && $upperBoundMicros > 0) {
+        if ($catalogAccount !== null && $effectiveBillingMode !== 'subscription_quota' && $upperBoundUsdMicros > 0) {
             $db->update(
                 "UPDATE {$accountsTable} SET ledger_reserved_micros = ledger_reserved_micros + ?, updated_at = clock_timestamp() WHERE id = ?",
-                [$upperBoundMicros, $catalogAccount->id],
+                [$upperBoundUsdMicros, $catalogAccount->id],
             );
         }
 
@@ -274,7 +320,7 @@ final readonly class RequestRepository
 
         $row = ProviderRow::one(
             "SELECT c.*,encode(c.wire_fingerprint,'hex') AS wire_hex,q.purpose,q.state,encode(q.recipe_hash,'hex') AS recipe_hex,encode(q.input_hash,'hex') AS input_hex,
-             q.context_json::text AS context_json,p.currency,r.period_id,r.upper_bound,encode(c.receipt_hash,'hex') AS receipt_hex
+             q.context_json::text AS context_json,p.currency,r.period_id,r.upper_bound,r.pricing_snapshot->>'catalog_account_id' AS snapshot_catalog_account_id,encode(c.receipt_hash,'hex') AS receipt_hex
              FROM {$callsTable} c JOIN {$requestsTable} q ON q.logical_request_id=c.logical_request_id
              JOIN {$reservationsTable} r ON r.id=c.reservation_id JOIN {$periodsTable} p ON p.id=r.period_id WHERE c.physical_call_id=?",
             [$physical],
@@ -282,6 +328,7 @@ final readonly class RequestRepository
         ) ?? throw new OperationDenied('physical_call_missing');
 
         $context = PinnedLlmContext::restore($row->string('context_json'));
+        $snapshotCatalogAccountId = $row->nullableString('snapshot_catalog_account_id');
 
         return new ProviderCall(
             authorization: new AuthorizedProviderOperation(
@@ -316,7 +363,7 @@ final readonly class RequestRepository
                 finishReason: $row->nullableString('finish_reason'),
             ),
             wireFingerprint: $row->nullableString('wire_hex'),
-            catalogAccountId: $context->catalogAccountId,
+            catalogAccountId: $context->catalogAccountId ?? ($snapshotCatalogAccountId !== null && Str::isUuid($snapshotCatalogAccountId) ? $snapshotCatalogAccountId : null),
         );
     }
 
@@ -333,7 +380,7 @@ final readonly class RequestRepository
 
         $lockedAccount = $this->finance->lockAccount($expected->context->account, $expected->currency);
         $this->finance->lockPeriod($expected->periodId, $expected->context->account, $expected->currency);
-        $lockedCatalogAccount = $lockCatalogAccount ? $this->lockCatalogAccountForContext($expected->context) : null;
+        $lockedCatalogAccount = $lockCatalogAccount ? $this->lockCatalogAccountForContext($expected->context, $expected->catalogAccountId) : null;
         ProviderRow::one("SELECT logical_request_id FROM {$requestsTable} WHERE logical_request_id=? FOR UPDATE", [$expected->authorization->logicalRequestId], $db);
         ProviderRow::one("SELECT physical_call_id FROM {$callsTable} WHERE physical_call_id=? FOR UPDATE", [$expected->authorization->physicalCallId], $db);
         $current = $this->get($expected->authorization->physicalCallId);
@@ -386,7 +433,7 @@ final readonly class RequestRepository
         ) === 1;
     }
 
-    public function interruptLocked(ProviderCall $expected, bool $provedNotSent = false): void
+    public function interruptLocked(ProviderCall $expected, bool $provedNotSent = false, ?ProviderTransportOutcome $transport = null): void
     {
         $db = $this->db();
         $requestsTable = SchemaTables::table('provider_requests', $db);
@@ -415,6 +462,11 @@ final readonly class RequestRepository
             return;
         }
 
+        if ($transport !== null && $transport->physicalCallId === $call->authorization->physicalCallId && $transport->failure !== null) {
+            $facts = ProviderFailureFacts::facts($transport);
+            $db->update("UPDATE {$callsTable} SET failure_code=?, timeout_phase=? WHERE physical_call_id=?",
+                [$transport->failure->value, $facts['timeout_phase'] ?? null, $transport->physicalCallId]);
+        }
         if (! $call->claimed || $provedNotSent) {
             $this->finance->settleLocked($call, '0');
             $receiptState = $call->claimed ? 'pre_send_not_sent' : 'not_sent';
@@ -462,6 +514,11 @@ final readonly class RequestRepository
         $usage = $assessment->usage;
         $amount = $unknown ? null : ($assessment->cost ?? ($usage === null || $usage->unknown
             ? $call->upperBound : $this->actualCost(call: $call, usage: $usage)));
+        $isSubscription = $call->context->billingMode === 'subscription_quota'
+            || ($call->context->options['billing_mode'] ?? null) === 'subscription_quota';
+        if ($isSubscription && $amount !== null && bccomp(FinancialAmount::normalize($amount), '0', 8) > 0) {
+            throw new OperationDenied('subscription_quota_monetary_charge_prohibited');
+        }
         if ($amount !== null) {
             $this->finance->settleLocked($call, $amount, $receipt->hash);
         }
@@ -471,7 +528,7 @@ final readonly class RequestRepository
         $db->update(
             "UPDATE {$callsTable} SET receipt_state='verified',receipt_key=receipt_upload_key,receipt_hash=decode(?,'hex'),receipt_schema_version=1,
              http_status=?,response_at=clock_timestamp(),outcome=?,charge_evidence=?,cost_actual=?,usage_status=?,usage=?::jsonb,usage_schema_version=?,
-             resolved_model_version=?,finish_reason=? WHERE physical_call_id=?",
+             resolved_model_version=?,finish_reason=?, failure_code=? WHERE physical_call_id=?",
             [
                 $receipt->hash,
                 $receipt->status,
@@ -483,6 +540,7 @@ final readonly class RequestRepository
                 $usageSchemaVersion,
                 $assessment->resolvedModelVersion,
                 $assessment->finishReason,
+                $receipt->status >= 400 ? ProviderFailureFacts::http($receipt->status, $receipt->body)['failure_code'] : null,
                 $call->authorization->physicalCallId,
             ],
         );
@@ -866,11 +924,11 @@ final readonly class RequestRepository
         return is_array($decoded) && ! array_key_exists('cachedContent', $decoded);
     }
 
-    private function lockCatalogAccountForContext(PinnedLlmContext $context): ?LlmAccount
+    private function lockCatalogAccountForContext(PinnedLlmContext $context, ?string $resolvedCatalogAccountId = null): ?LlmAccount
     {
         $connName = $this->options->connection;
 
-        $targetId = $context->catalogAccountId;
+        $targetId = $resolvedCatalogAccountId ?? $context->catalogAccountId;
         if ($targetId !== null) {
             if (! Str::isUuid($targetId)) {
                 throw new OperationDenied('provider_configuration_hold');
@@ -909,13 +967,14 @@ final readonly class RequestRepository
             ->when(is_string($remoteAccountId) && $remoteAccountId !== '', static function ($query) use ($remoteAccountId): void {
                 $query->where('remote_account_id', $remoteAccountId);
             });
-        $candidatesQuery->getQuery()
-            ->orderByRaw("CASE WHEN billing_mode = 'metered_api' THEN 0 ELSE 1 END")
-            ->orderBy('id');
+        $candidatesQuery->getQuery()->orderBy('id');
         $candidateIds = $candidatesQuery->pluck('id')->all();
 
         if ($candidateIds === []) {
             return null;
+        }
+        if (count($candidateIds) > 1) {
+            throw new OperationDenied('ambiguous_catalog_account');
         }
 
         $primaryId = $candidateIds[0];
@@ -936,6 +995,51 @@ final readonly class RequestRepository
         $account = $locked->firstWhere('id', $primaryId);
 
         return $account;
+    }
+
+    private static function hasNonZeroMonetaryPricing(PricingSnapshot $pricing): bool
+    {
+        return bccomp(FinancialAmount::normalize($pricing->upperBound), '0', 8) > 0
+            || $pricing->inputPerMillion > 0
+            || $pricing->outputPerMillion > 0
+            || $pricing->thinkingPerMillion > 0
+            || $pricing->fixedCharge > 0
+            || $pricing->cacheCreateCharge > 0
+            || $pricing->storagePerTokenHour > 0
+            || ($pricing->cachedInputPerMillion ?? 0) > 0
+            || ($pricing->cacheWrite30mPerMillion ?? 0) > 0
+            || ($pricing->cacheWrite12hPerMillion ?? 0) > 0;
+    }
+
+    /**
+     * @param  numeric-string|null  $fxRate
+     */
+    private static function encodeStoredPricingSnapshot(
+        PricingSnapshot $snapshot,
+        ?string $catalogAccountId,
+        ?int $reservedUsdMicros,
+        ?string $fxRate,
+    ): string {
+        if ($catalogAccountId === null && $reservedUsdMicros === null && $fxRate === null) {
+            return $snapshot->json;
+        }
+
+        $decoded = json_decode($snapshot->json, true, flags: JSON_THROW_ON_ERROR);
+        if (! is_array($decoded)) {
+            return $snapshot->json;
+        }
+
+        if ($catalogAccountId !== null) {
+            $decoded['catalog_account_id'] = $catalogAccountId;
+        }
+        if ($reservedUsdMicros !== null) {
+            $decoded['reserved_usd_micros'] = $reservedUsdMicros;
+        }
+        if ($fxRate !== null) {
+            $decoded['usd_to_rub_rate'] = $fxRate;
+        }
+
+        return CanonicalJson::encode($decoded);
     }
 
     private function assertCatalogAccountEligibleLocked(LlmAccount $catalogAccount, CarbonImmutable $clock): void

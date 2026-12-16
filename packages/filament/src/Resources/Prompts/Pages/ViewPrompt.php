@@ -13,6 +13,7 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final class ViewPrompt extends ViewRecord
 {
+    #[Override]
     protected static string $resource = PromptResource::class;
 
     #[Override]

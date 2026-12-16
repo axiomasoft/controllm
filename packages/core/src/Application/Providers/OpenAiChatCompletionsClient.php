@@ -27,6 +27,9 @@ use stdClass;
 #[Api(since: '1.0')]
 final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
 {
+    /** @var list<string> */
+    private const array ALLOWED_SERVICE_TIERS = ['auto', 'default', 'flex', 'priority', 'scale'];
+
     public function __construct(
         private string $origin = 'https://api.openai.com',
         private WireOptions $wireOptions = new WireOptions,
@@ -77,6 +80,14 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
                 ],
             ],
         ];
+
+        $serviceTier = self::assertServiceTierMatchesPricing(
+            $context->options['service_tier'] ?? null,
+            $plan->pricing->serviceTier,
+        );
+        if ($serviceTier !== null) {
+            $payload['service_tier'] = $serviceTier;
+        }
 
         $maxTokens = $context->options['max_output_tokens'] ?? null;
         if (is_int($maxTokens) && $maxTokens > 0) {
@@ -204,6 +215,34 @@ final readonly class OpenAiChatCompletionsClient implements ProviderWireCodec
         }
 
         return $parts;
+    }
+
+    private static function assertServiceTierMatchesPricing(mixed $requestedTier, ?string $snapshotServiceTier): ?string
+    {
+        if ($requestedTier !== null && (! is_string($requestedTier) || ! in_array($requestedTier, self::ALLOWED_SERVICE_TIERS, true))) {
+            throw new InvalidArgumentException('Unsupported OpenAI service_tier.');
+        }
+
+        if ($snapshotServiceTier === 'batch') {
+            if ($requestedTier !== null) {
+                throw new InvalidArgumentException('OpenAI service_tier differs from the pricing reservation.');
+            }
+
+            return null;
+        }
+
+        $expectedWireTier = match ($snapshotServiceTier) {
+            null, 'standard' => 'default',
+            'auto', 'default', 'flex', 'priority', 'scale' => $snapshotServiceTier,
+            default => throw new InvalidArgumentException('OpenAI service_tier differs from the pricing reservation.'),
+        };
+
+        $effectiveRequested = $requestedTier ?? 'default';
+        if ($effectiveRequested !== $expectedWireTier) {
+            throw new InvalidArgumentException('OpenAI service_tier differs from the pricing reservation.');
+        }
+
+        return $requestedTier;
     }
 
     /**

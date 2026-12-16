@@ -31,6 +31,9 @@ final readonly class OpenAiResponsesClient implements ProviderWireCodec
     /** @var list<string> */
     private const array ALLOWED_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
+    /** @var list<string> */
+    private const array ALLOWED_SERVICE_TIERS = ['auto', 'default', 'flex', 'priority', 'scale'];
+
     public static function isAllowedEffort(string $model, string $effort): bool
     {
         if (! in_array($effort, self::ALLOWED_EFFORTS, true)) {
@@ -155,12 +158,20 @@ final readonly class OpenAiResponsesClient implements ProviderWireCodec
             }
             $payload['reasoning'] = ['effort' => $effort];
         }
+        $serviceTier = self::assertServiceTierMatchesPricing(
+            $context->options['service_tier'] ?? null,
+            $plan->pricing->serviceTier,
+        );
+
         $path = '/v1/responses';
         if ($purpose === OperationPurpose::InputTokenCount) {
             $path .= '/input_tokens';
         } else {
             $payload['store'] = false;
             $payload['prompt_cache_options'] = $cache;
+            if ($serviceTier !== null) {
+                $payload['service_tier'] = $serviceTier;
+            }
             $maxTokens = $context->options['max_output_tokens'] ?? null;
             if (is_int($maxTokens) && $maxTokens > 0) {
                 $payload['max_output_tokens'] = $maxTokens;
@@ -328,6 +339,34 @@ final readonly class OpenAiResponsesClient implements ProviderWireCodec
         }
 
         return true;
+    }
+
+    private static function assertServiceTierMatchesPricing(mixed $requestedTier, ?string $snapshotServiceTier): ?string
+    {
+        if ($requestedTier !== null && (! is_string($requestedTier) || ! in_array($requestedTier, self::ALLOWED_SERVICE_TIERS, true))) {
+            throw new InvalidArgumentException('Unsupported OpenAI service_tier.');
+        }
+
+        if ($snapshotServiceTier === 'batch') {
+            if ($requestedTier !== null) {
+                throw new InvalidArgumentException('OpenAI service_tier differs from the pricing reservation.');
+            }
+
+            return null;
+        }
+
+        $expectedWireTier = match ($snapshotServiceTier) {
+            null, 'standard' => 'default',
+            'auto', 'default', 'flex', 'priority', 'scale' => $snapshotServiceTier,
+            default => throw new InvalidArgumentException('OpenAI service_tier differs from the pricing reservation.'),
+        };
+
+        $effectiveRequested = $requestedTier ?? 'default';
+        if ($effectiveRequested !== $expectedWireTier) {
+            throw new InvalidArgumentException('OpenAI service_tier differs from the pricing reservation.');
+        }
+
+        return $requestedTier;
     }
 
     /**

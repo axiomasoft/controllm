@@ -27,6 +27,8 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final readonly class GeminiInteractionsClient implements ProviderWireCodec
 {
+    private const string DEFAULT_ORIGIN = 'https://generativelanguage.googleapis.com';
+
     private const array ALLOWED_OPTIONS = [
         'max_output_tokens',
         'temperature',
@@ -50,7 +52,8 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
     #[Override]
     public function compileGeneration(ProviderOperationPlan $plan, string $origin, ?string $previousInteractionId = null): ProviderWireRequest
     {
-        $resolvedOrigin = rtrim($origin !== '' ? $origin : $this->origin, '/');
+        $fallbackOrigin = $this->origin !== '' ? $this->origin : self::DEFAULT_ORIGIN;
+        $resolvedOrigin = rtrim($origin !== '' ? $origin : $fallbackOrigin, '/');
         [$max, $generationConfig] = $this->validateAndBuildConfig($plan);
         $context = $plan->context;
         $input = $plan->generation;
@@ -203,7 +206,7 @@ final readonly class GeminiInteractionsClient implements ProviderWireCodec
             ],
         ];
 
-        $resolvedOrigin = rtrim($this->origin, '/');
+        $resolvedOrigin = rtrim($this->origin !== '' ? $this->origin : self::DEFAULT_ORIGIN, '/');
 
         return new ProviderWireRequest(
             operation: $plan,

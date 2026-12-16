@@ -14,6 +14,7 @@ use Packman\Attributes\Api;
 #[Api(since: '1.0')]
 final class EditLlmModel extends EditRecord
 {
+    #[Override]
     protected static string $resource = LlmModelResource::class;
 
     /**

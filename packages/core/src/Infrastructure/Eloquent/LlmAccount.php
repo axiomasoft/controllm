@@ -129,8 +129,10 @@ final class LlmAccount extends Model
         'unknown_unverified' => 'Unverified (excluded from auto-selection)',
     ];
 
+    #[Override]
     public $incrementing = false;
 
+    #[Override]
     protected $keyType = 'string';
 
     #[Override]
@@ -200,7 +202,7 @@ final class LlmAccount extends Model
      */
     public function estimatedRemainingMicros(): ?int
     {
-        if ($this->credit_deposited_micros === null) {
+        if ($this->billing_mode === 'subscription_quota' || $this->credit_deposited_micros === null) {
             return null;
         }
 

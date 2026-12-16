@@ -28,5 +28,6 @@ final readonly class LlmSpendRow
         public int $thinkingTokens = 0,
         public int $cacheWrite30mTokens = 0,
         public int $cacheWrite12hTokens = 0,
+        public ?string $billingMode = null,
     ) {}
 }

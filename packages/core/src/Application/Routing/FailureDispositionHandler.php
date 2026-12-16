@@ -21,6 +21,7 @@ use ControLlm\Domain\Dto\Routing\AllTargetsExhausted;
 use ControLlm\Domain\Dto\Routing\TargetSelectionRequest;
 use ControLlm\Domain\Enums\ProviderErrorKind;
 use ControLlm\Domain\Enums\ReceiptOutcome;
+use ControLlm\Errors\CurrencyConversionUnavailableException;
 use ControLlm\Infrastructure\Database\DatabaseClock;
 use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
@@ -110,6 +111,14 @@ final readonly class FailureDispositionHandler
                 title: "Account {$account->label} authentication expired",
                 details: "HTTP {$httpStatus} ({$reason}) moved account to auth_expired.",
             );
+        } elseif (in_array($classification->kind, [
+            ProviderErrorKind::Unknown,
+            ProviderErrorKind::Timeout,
+            ProviderErrorKind::FileProcessing,
+            ProviderErrorKind::ContextLengthExceeded,
+            ProviderErrorKind::ClientRejected,
+        ], true)) {
+            return false;
         } elseif ($classification->kind->isTransient()) {
             $cooldownSeconds = max(1, $classification->retryAfterSeconds ?? $routingSettings['account_cooldown_default_seconds']);
             $this->accounts->applyTransientCooldown(
@@ -117,13 +126,6 @@ final readonly class FailureDispositionHandler
                 reason: $classification->providerCode ?? 'transient_cooldown',
                 cooldownUntil: $clock->addSeconds($cooldownSeconds),
             );
-        } elseif (in_array($classification->kind, [
-            ProviderErrorKind::Unknown,
-            ProviderErrorKind::FileProcessing,
-            ProviderErrorKind::ContextLengthExceeded,
-            ProviderErrorKind::ClientRejected,
-        ], true)) {
-            return false;
         }
 
         if ($classification->kind->shouldDeactivateAccount()) {
@@ -146,7 +148,10 @@ final readonly class FailureDispositionHandler
         }
 
         $clock = ($now ?? DatabaseClock::now($this->db()))->utc();
-        $classification = $this->classifyError($context->provider, $receipt->status, $receipt->body, [], $clock);
+        $headers = $receipt->assessment->retryAfterSeconds !== null
+            ? ['Retry-After' => (string) $receipt->assessment->retryAfterSeconds]
+            : [];
+        $classification = $this->classifyError($context->provider, $receipt->status, $receipt->body, $headers, $clock);
         $routingSettings = $this->settings->routing();
         $budgetSettings = $this->budgetPolicy->resolve($this->settings);
 
@@ -192,7 +197,7 @@ final readonly class FailureDispositionHandler
             return;
         }
 
-        $this->applyFailure($account, $context->provider, $receipt->status, $receipt->body, [], $clock);
+        $this->applyFailure($account, $context->provider, $receipt->status, $receipt->body, $headers, $clock);
     }
 
     public function notifyRecoveryIfNeeded(string $accountLabel, string $modelKey): void
@@ -229,7 +234,7 @@ final readonly class FailureDispositionHandler
         $noSelectableAccounts = null;
         try {
             $noSelectableAccounts = ! $this->hasSelectableActiveAccounts($clock);
-            if ($noSelectableAccounts && $this->incidents !== null) {
+            if ($noSelectableAccounts && ! $this->hasNonDeactivatedAccounts() && $this->incidents !== null) {
                 $pausedScopes = $this->incidents->pauseAnalysisScopes(
                     'No active LLM accounts available; automatic pause.',
                 );
@@ -424,6 +429,18 @@ final readonly class FailureDispositionHandler
         return $query->getQuery()->exists();
     }
 
+    private function hasNonDeactivatedAccounts(): bool
+    {
+        $query = LlmAccount::on($this->options->connection)
+            ->where('locally_enabled', true)
+            ->where('is_available_remote', true)
+            ->where('status', 'active');
+        $query->getQuery()->whereNotIn('billing_tier', [LlmAccount::BANNED_BILLING_TIER, 'unknown_unverified']);
+        $query->whereHas('provider', static fn ($sub) => $sub->where('is_active', true));
+
+        return $query->getQuery()->exists();
+    }
+
     private function pauseScopesIfNoActiveAccounts(
         LlmAccount $account,
         ProviderErrorClassification $classification,
@@ -486,10 +503,14 @@ final readonly class FailureDispositionHandler
         $summaries = [];
         foreach ($accounts as $account) {
             if ($account->billing_mode === 'metered_api') {
-                $remaining = $this->spendReader->accountRemainingMicros($account);
-                $remainingLabel = $remaining === null
-                    ? 'n/a'
-                    : '$'.bcdiv($remaining, '1000000', 2);
+                try {
+                    $remaining = $this->spendReader->accountRemainingMicros($account);
+                    $remainingLabel = $remaining === null
+                        ? 'n/a'
+                        : '$'.bcdiv($remaining, '1000000', 2);
+                } catch (CurrencyConversionUnavailableException) {
+                    $remainingLabel = 'unconvertible';
+                }
                 $summaries[] = sprintf('%s [%s] remaining=%s', $account->label, $account->status, $remainingLabel);
 
                 continue;

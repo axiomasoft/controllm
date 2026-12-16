@@ -6,6 +6,7 @@ namespace ControLlm\Laravel\Console;
 
 use ControLlm\Infrastructure\Repositories\Request\RequestRepository;
 use Illuminate\Console\Command;
+use Override;
 use Packman\Attributes\Api;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -16,12 +17,14 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'llm:reservations:reconcile')]
 final class ReconcileUnknownReservationsCommand extends Command
 {
+    #[Override]
     protected $signature = 'llm:reservations:reconcile
         {--account= : Budget account ID to filter}
         {--older-than-hours=24 : Release unknown reservations older than N hours}
         {--reason=Stale unknown reservation reconciled against provider billing : Audit reason}
         {--dry-run : Show matching reservations without modifying ledger}';
 
+    #[Override]
     protected $description = 'Inspect or release stale unknown LLM budget reservations with audit trail';
 
     public function handle(RequestRepository $requests): int
