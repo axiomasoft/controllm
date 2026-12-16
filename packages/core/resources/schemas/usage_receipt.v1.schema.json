@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:axiomasoft:controllm:usage_receipt:v1",
+  "title": "ControLLM Provider Usage Receipt Contract v1 (отдельно от леджера cllm_metering_records!)",
+  "description": "Канонический контракт квитанции провайдера (Provider Receipt Contract, Canonical v3.0 A2 #19). Отделён от леджерной записи расчёта (cllm_metering_records / MeteringRecord DTO).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "provider",
+    "model",
+    "billing_mode",
+    "outcome",
+    "confirmed_amount",
+    "usage_verified",
+    "usage",
+    "attempt_binding",
+    "evidence_sha256",
+    "usage_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "billing_mode": {
+      "enum": [
+        "metered_api",
+        "subscription_quota",
+        "byok"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "success",
+        "billed_error",
+        "unknown"
+      ],
+      "description": "Canonical ReceiptOutcome semantics: submit_rejected и невалидный result_sha256 при cost_confirmed=true дают billed_error (с сохранением confirmed_amount!)."
+    },
+    "confirmed_amount": {
+      "description": "Подтверждённая провайдером денежная сумма (сохраняет суб-микро 0.00000001 и валидные нули 0.00000000) либо null при unknown/неподтверждённой сумме.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "amount",
+            "currency",
+            "scale"
+          ],
+          "properties": {
+            "amount": {
+              "type": "string",
+              "pattern": "^[0-9]{1,22}(?:\\.[0-9]{1,8})?$(?![\\s\\S])",
+              "description": "Точная десятичная строка, совместимая с PostgreSQL NUMERIC(30,8)."
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+            },
+            "scale": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            }
+          }
+        }
+      ]
+    },
+    "usage_verified": {
+      "type": "boolean"
+    },
+    "usage": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "urn:axiomasoft:controllm:normalized_usage:v1"
+        }
+      ]
+    },
+    "attempt_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "physical_call_id",
+        "logical_request_id",
+        "request_epoch",
+        "reservation_id",
+        "dispatch_fence"
+      ],
+      "properties": {
+        "physical_call_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "logical_request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "request_epoch": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reservation_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dispatch_fence": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      }
+    },
+    "evidence_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$(?![\\s\\S])",
+      "description": "SHA-256 оригинальных байтов иммутабельного конверта ReceiptStore (отдельно от usage_digest!)."
+    },
+    "usage_digest": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$(?![\\s\\S])",
+      "description": "SHA-256 канонического JSON объекта usage (строго null, если usage === null)."
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "reported_model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "finish_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 64
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "usage": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "usage_verified": {
+            "const": false
+          },
+          "usage_digest": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "usage_digest": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

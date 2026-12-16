@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:axiomasoft:controllm:normalized_usage:v1",
+  "title": "ControLLM NormalizedUsage DTO v1 (11 Disjoint Modalities)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "uncached_input_tokens",
+    "cached_input_tokens",
+    "cache_write_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "audio_input_ms",
+    "audio_output_ms",
+    "image_units",
+    "embedding_tokens",
+    "ocr_pages",
+    "cache_storage_token_hours",
+    "unknown",
+    "usage_confirmed",
+    "usage_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "uncached_input_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "cached_input_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "cache_write_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "output_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "reasoning_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "audio_input_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "audio_output_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "image_units": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "embedding_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "ocr_pages": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "cache_storage_token_hours": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000000
+    },
+    "unknown": {
+      "type": "boolean"
+    },
+    "usage_confirmed": {
+      "type": "boolean"
+    },
+    "usage_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$(?![\\s\\S])"
+    },
+    "attribution": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[a-z0-9_]{1,48}$(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "pattern": "^[^\u0000-\u001f\u007f-\u009f]+$(?![\\s\\S])",
+        "format": "controllm-attribution-value"
+      }
+    }
+  }
+}

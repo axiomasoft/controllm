@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ControLlm\Application\Schema;
 
+use InvalidArgumentException;
 use JsonException;
 use Packman\Attributes\Api;
 use stdClass;
@@ -14,6 +15,22 @@ use stdClass;
 #[Api(since: '1.0')]
 final class CanonicalJson
 {
+    public static function assertNoFloats(mixed $value): void
+    {
+        if (is_float($value)) {
+            throw new InvalidArgumentException('Floating-point values are forbidden in canonical financial payloads.');
+        }
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                self::assertNoFloats($item);
+            }
+        } elseif (is_object($value)) {
+            foreach (get_object_vars($value) as $item) {
+                self::assertNoFloats($item);
+            }
+        }
+    }
+
     public static function decodeObject(string $json): stdClass
     {
         $decoded = json_decode($json, false, flags: JSON_THROW_ON_ERROR);

@@ -17,6 +17,9 @@
         <testsuite name="ProxymaBridge">
             <directory>packages/proxyma-bridge/tests</directory>
         </testsuite>
+        <testsuite name="TarifflerBridge">
+            <directory>packages/tariffler-bridge/tests</directory>
+        </testsuite>
     </testsuites>
 
     <source>
@@ -24,6 +27,7 @@
             <directory>packages/core/src</directory>
             <directory>packages/filament/src</directory>
             <directory>packages/proxyma-bridge/src</directory>
+            <directory>packages/tariffler-bridge/src</directory>
         </include>
     </source>
 

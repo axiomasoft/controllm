@@ -7,8 +7,8 @@ description: Check out the pinned Packman and Proxyma siblings, set up PHP, and 
 
 inputs:
   php-version:
-    description: PHP version for setup-php (the qualification runtime is 8.4).
-    default: "8.4"
+    description: PHP version for setup-php (the qualification runtime is 8.5).
+    default: "8.5"
   coverage:
     description: Coverage driver for setup-php (none or pcov).
     default: none
@@ -32,13 +32,21 @@ runs:
         path: proxyma
         persist-credentials: false
 
+    - name: Checkout Tariffler
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: axiomasoft/tariffler
+        ref: ${{ env.TARIFFLER_REF }}
+        path: tariffler
+        persist-credentials: false
+
     - name: Setup PHP
       uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: ${{ inputs.php-version }}
         tools: composer:2.11.2
         coverage: ${{ inputs.coverage }}
-        extensions: bcmath, curl, intl, mbstring, openssl, pdo_pgsql, pdo_sqlite, zip
+        extensions: bcmath, curl, intl, mbstring, openssl, pdo_pgsql, pdo_sqlite, sodium, zip
 
     - name: Cache Composer downloads
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

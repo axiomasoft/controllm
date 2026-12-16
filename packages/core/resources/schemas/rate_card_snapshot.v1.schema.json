@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:axiomasoft:controllm:rate_card_snapshot:v1",
+  "title": "ControLLM Signed Immutable RateCardSnapshot v1",
+  "description": "\u041f\u043e\u0434\u043f\u0438\u0441\u0430\u043d\u043d\u0430\u044f \u0438\u043c\u043c\u0443\u0442\u0430\u0431\u0435\u043b\u044c\u043d\u0430\u044f rate-\u043a\u0430\u0440\u0442\u0430 \u0438 \u043f\u043e\u043b\u0438\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0432\u0435\u0440\u0442\u0430\u0446\u0438\u0438 ControLLM (Canonical v3.0: markup_bps \u0430\u0434\u0434\u0438\u0442\u0438\u0432\u043d\u044b\u0439 \u0432 0..100000 \u0441 \u043c\u043d\u043e\u0436\u0438\u0442\u0435\u043b\u0435\u043c (10000 + markup_bps), pre-flight cap <= 10^15 micros / <= 10^28 credits minor, \u043e\u043f\u0446\u0438\u043e\u043d\u0430\u043b\u044c\u043d\u044b\u0439 cost_multiplier_fallback \u0434\u043b\u044f usage=null \u0432 explicit_per_model_weights).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "slug",
+    "version",
+    "currency",
+    "valid_from",
+    "valid_until",
+    "bound_evidence",
+    "entry",
+    "credit_policy",
+    "issuer_id",
+    "key_id",
+    "rate_card_digest",
+    "credit_policy_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "slug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{86}==$(?![\\s\\S])",
+      "description": "Detached Ed25519 signature on the published snapshot. Omitted from the canonical JSON inside the signing transcript."
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bound_evidence": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model",
+        "billing_mode",
+        "thinking_included_in_output",
+        "supports_max_output_tokens",
+        "supports_max_reasoning_tokens",
+        "input_per_million_micros",
+        "output_per_million_micros",
+        "reasoning_per_million_micros",
+        "embedding_per_million_micros",
+        "audio_input_per_minute_micros",
+        "audio_output_per_minute_micros",
+        "per_image_micros",
+        "per_ocr_page_micros",
+        "storage_per_token_hour_micros",
+        "fixed_call_micros",
+        "cache_create_micros"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "billing_mode": {
+          "enum": [
+            "metered_api",
+            "subscription_quota",
+            "byok"
+          ]
+        },
+        "thinking_included_in_output": {
+          "type": "boolean"
+        },
+        "supports_max_output_tokens": {
+          "type": "boolean"
+        },
+        "supports_max_reasoning_tokens": {
+          "type": "boolean"
+        },
+        "input_per_million_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "cached_input_per_million_micros": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "cache_write_per_million_micros": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "output_per_million_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "reasoning_per_million_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "embedding_per_million_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "audio_input_per_minute_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "audio_output_per_minute_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "per_image_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "per_ocr_page_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "storage_per_token_hour_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "fixed_call_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "cache_create_micros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        }
+      }
+    },
+    "credit_policy": {
+      "oneOf": [
+        {
+          "title": "ReferenceModelAnchorPolicy",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "conversion_mode",
+            "credit_scale",
+            "reference_cost_micros_per_credit",
+            "margin_bps"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "conversion_mode": {
+              "const": "reference_model_anchor"
+            },
+            "credit_scale": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "reference_cost_micros_per_credit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000000000
+            },
+            "margin_bps": {
+              "type": "integer",
+              "minimum": 10000,
+              "maximum": 1000000
+            }
+          }
+        },
+        {
+          "title": "CostMultiplierPolicy",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "conversion_mode",
+            "credit_scale",
+            "credit_price_micros",
+            "markup_bps"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "conversion_mode": {
+              "const": "cost_multiplier"
+            },
+            "credit_scale": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "credit_price_micros": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000000000
+            },
+            "markup_bps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "description": "\u0410\u0434\u0434\u0438\u0442\u0438\u0432\u043d\u0430\u044f \u043d\u0430\u0446\u0435\u043d\u043a\u0430 \u0432 \u0431\u0430\u0437\u0438\u0441\u043d\u044b\u0445 \u043f\u0443\u043d\u043a\u0442\u0430\u0445 (0..100000): \u043c\u043d\u043e\u0436\u0438\u0442\u0435\u043b\u044c = (10000 + markup_bps) / 10000 (0 => 1.0000x, 1 => 1.0001x, 10000 => 2.0000x)."
+            }
+          }
+        },
+        {
+          "title": "ExplicitPerModelWeightsPolicy",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "conversion_mode",
+            "credit_scale",
+            "explicit_weights"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "conversion_mode": {
+              "const": "explicit_per_model_weights"
+            },
+            "credit_scale": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "explicit_weights": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "input_per_million_minor",
+                "cached_input_per_million_minor",
+                "cache_write_per_million_minor",
+                "output_per_million_minor",
+                "reasoning_per_million_minor",
+                "embedding_per_million_minor",
+                "audio_input_per_minute_minor",
+                "audio_output_per_minute_minor",
+                "per_image_minor",
+                "per_ocr_page_minor",
+                "storage_per_token_hour_minor",
+                "fixed_call_minor",
+                "cache_create_minor"
+              ],
+              "properties": {
+                "input_per_million_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "cached_input_per_million_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "cache_write_per_million_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "output_per_million_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "reasoning_per_million_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "embedding_per_million_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "audio_input_per_minute_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "audio_output_per_minute_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "per_image_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "per_ocr_page_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "storage_per_token_hour_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "fixed_call_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "cache_create_minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              }
+            },
+            "cost_multiplier_fallback": {
+              "description": "\u041e\u043f\u0446\u0438\u043e\u043d\u0430\u043b\u044c\u043d\u044b\u0439 fallback \u043f\u0440\u0438 usage=null \u0441 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043d\u043d\u043e\u0439 \u0441\u0443\u043c\u043c\u043e\u0439 confirmed_amount: \u0435\u0441\u043b\u0438 \u0437\u0430\u0434\u0430\u043d \u2014 \u043f\u0435\u0440\u0435\u0441\u0447\u0438\u0442\u044b\u0432\u0430\u0435\u0442 confirmed_amount \u0431\u0435\u0437 \u0432\u044b\u0434\u0443\u043c\u044b\u0432\u0430\u043d\u0438\u044f \u0442\u043e\u043a\u0435\u043d\u043e\u0432; \u0435\u0441\u043b\u0438 null \u2014 \u0437\u0430\u043f\u0438\u0441\u044c \u043f\u043e\u043c\u0435\u0447\u0430\u0435\u0442\u0441\u044f reconciliation_required=true.",
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "credit_price_micros",
+                    "markup_bps"
+                  ],
+                  "properties": {
+                    "credit_price_micros": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000000000
+                    },
+                    "markup_bps": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "key_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "issuer_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "rate_card_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$(?![\\s\\S])"
+    },
+    "credit_policy_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$(?![\\s\\S])"
+    },
+    "attribution": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[a-z0-9_]{1,48}$(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 256,
+        "pattern": "^[^\u0000-\u001f\u007f-\u009f]*$(?![\\s\\S])",
+        "format": "controllm-attribution-value"
+      }
+    }
+  }
+}

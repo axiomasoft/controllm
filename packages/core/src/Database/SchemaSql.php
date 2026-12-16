@@ -102,4 +102,52 @@ END \$\$;
 CREATE OR REPLACE TRIGGER {$p}call_scope_guard BEFORE UPDATE OR DELETE ON {$table} FOR EACH ROW EXECUTE FUNCTION {$p}call_scope_guard();
 SQL;
     }
+
+    public static function budgetWalletGuard(TablePrefix $prefix): string
+    {
+        $p = $prefix->value();
+        $wallets = $prefix->table('budget_wallets');
+
+        return <<<SQL
+CREATE OR REPLACE FUNCTION {$p}budget_wallet_guard() RETURNS trigger LANGUAGE plpgsql AS \$\$
+BEGIN
+    IF OLD.closed OR (NEW.wallet_id, NEW.tenant_ref, NEW.product_code, NEW.slot_key, NEW.billing_period,
+        NEW.tariff, NEW.currency, NEW.rounding_mode, NEW.input_ticks, NEW.output_ticks)
+        IS DISTINCT FROM
+       (OLD.wallet_id, OLD.tenant_ref, OLD.product_code, OLD.slot_key, OLD.billing_period,
+        OLD.tariff, OLD.currency, OLD.rounding_mode, OLD.input_ticks, OLD.output_ticks)
+    THEN
+        RAISE EXCEPTION 'immutable wallet terms' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END \$\$;
+CREATE OR REPLACE TRIGGER {$p}budget_wallet_guard BEFORE UPDATE ON {$wallets} FOR EACH ROW EXECUTE FUNCTION {$p}budget_wallet_guard();
+SQL;
+    }
+
+    public static function budgetHistoryGuard(TablePrefix $prefix): string
+    {
+        $p = $prefix->value();
+        $holds = $prefix->table('budget_holds');
+        $receipts = $prefix->table('budget_receipts');
+
+        return <<<SQL
+CREATE OR REPLACE FUNCTION {$p}budget_history_guard() RETURNS trigger LANGUAGE plpgsql AS \$\$
+BEGIN
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = '{$holds}' THEN
+        IF (OLD.reservation_id, OLD.wallet_id, OLD.held_minor) =
+           (NEW.reservation_id, NEW.wallet_id, NEW.held_minor) AND (
+            (OLD.state = 'HELD' AND NEW.state IN ('EXPIRED','DISPATCHING')) OR
+            (OLD.state = 'DISPATCHING' AND NEW.state IN ('SETTLED','PARTIALLY_SETTLED','PENDING_RECONCILIATION')) OR
+            (OLD.state = 'PENDING_RECONCILIATION' AND NEW.state IN ('SETTLED','RELEASED'))
+        ) THEN
+            RETURN NEW;
+        END IF;
+    END IF;
+    RAISE EXCEPTION 'invalid budget history change' USING ERRCODE = '23514';
+END \$\$;
+CREATE OR REPLACE TRIGGER {$p}budget_hold_guard BEFORE UPDATE OR DELETE ON {$holds} FOR EACH ROW EXECUTE FUNCTION {$p}budget_history_guard();
+CREATE OR REPLACE TRIGGER {$p}budget_receipt_guard BEFORE UPDATE OR DELETE ON {$receipts} FOR EACH ROW EXECUTE FUNCTION {$p}budget_history_guard();
+SQL;
+    }
 }

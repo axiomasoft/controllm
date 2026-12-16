@@ -12,7 +12,8 @@
                 "versions": {
                     "axiomasoft/controllm-core": "1.1.x-dev",
                     "axiomasoft/controllm-filament": "1.1.x-dev",
-                    "axiomasoft/controllm-proxyma-bridge": "1.1.x-dev"
+                    "axiomasoft/controllm-proxyma-bridge": "1.1.x-dev",
+                    "axiomasoft/controllm-tariffler-bridge": "1.1.x-dev"
                 }
             }
         },
@@ -44,6 +45,18 @@
                     "axiomasoft/proxyma-filament": "1.1.x-dev"
                 }
             }
+        },
+        {
+            "type": "path",
+            "url": "../tariffler/packages/*",
+            "options": {
+                "reference": "config",
+                "symlink": true,
+                "versions": {
+                    "axiomasoft/tariffler": "dev-main",
+                    "axiomasoft/tariffler-quotas": "dev-main"
+                }
+            }
         }
     ],
     "require": {
@@ -51,6 +64,7 @@
         "axiomasoft/controllm-core": "^1.0",
         "axiomasoft/controllm-filament": "^1.0",
         "axiomasoft/controllm-proxyma-bridge": "^1.0",
+        "axiomasoft/controllm-tariffler-bridge": "^1.0",
         "axiomasoft/packman": "^0.1.2",
         "axiomasoft/packman-filament": "^0.1.2",
         "axiomasoft/packman-panels": "^0.1.2",
@@ -74,7 +88,8 @@
         "psr-4": {
             "ControLlm\\Core\\Tests\\": "packages/core/tests/",
             "ControLlm\\Filament\\Tests\\": "packages/filament/tests/",
-            "ControLlm\\ProxymaBridge\\Tests\\": "packages/proxyma-bridge/tests/"
+            "ControLlm\\ProxymaBridge\\Tests\\": "packages/proxyma-bridge/tests/",
+            "ControLlm\\TarifflerBridge\\Tests\\": "packages/tariffler-bridge/tests/"
         }
     },
     "minimum-stability": "dev",

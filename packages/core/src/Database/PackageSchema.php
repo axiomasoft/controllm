@@ -38,6 +38,9 @@ final class PackageSchema
         'routing_policies',
         'async_operations',
         'call_scopes',
+        'budget_wallets',
+        'budget_holds',
+        'budget_receipts',
     ];
 
     public static function prefix(?Connection $connection = null): TablePrefix

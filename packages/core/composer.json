@@ -5,14 +5,18 @@
     "license": "proprietary",
     "require": {
         "php": ">=8.5 <8.7",
+        "ext-bcmath": "*",
         "ext-mbstring": "*",
         "ext-openssl": "*",
         "ext-pdo": "*",
         "ext-pdo_pgsql": "*",
+        "ext-sodium": "*",
         "axiomasoft/packman": "^0.1.2",
         "axiomasoft/packman-panels": "^0.1.2",
         "axiomasoft/packman-plugins": "^0.1.2",
         "axiomasoft/packman-schema": "^0.1.2",
+        "guzzlehttp/guzzle": "^7.9 || ^8.0",
+        "guzzlehttp/psr7": "^2.7 || ^3.0",
         "illuminate/console": "^13.0",
         "illuminate/contracts": "^13.0",
         "illuminate/database": "^13.0",
@@ -23,7 +27,8 @@
         "symfony/http-foundation": "^7.4 || ^8.0"
     },
     "suggest": {
-        "axiomasoft/proxyma-core": "Optional governed egress transport via axiomasoft/controllm-proxyma-bridge."
+        "axiomasoft/proxyma-core": "Optional governed egress transport via axiomasoft/controllm-proxyma-bridge.",
+        "axiomasoft/tariffler-quotas": "Optional AI credit quota integration via axiomasoft/controllm-tariffler-bridge."
     },
     "autoload": {
         "psr-4": {

@@ -46,6 +46,7 @@ quality:
 	composer validate --no-check-publish --working-dir=packages/core
 	composer validate --no-check-publish --working-dir=packages/filament
 	composer validate --no-check-publish --working-dir=packages/proxyma-bridge
+	composer validate --no-check-publish --working-dir=packages/tariffler-bridge
 	composer audit --locked --abandoned=report
 	$(MAKE) lint-check
 	$(MAKE) analyse

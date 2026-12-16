@@ -61,6 +61,20 @@
                 "Proof",
                 "Transport"
             ]
+        },
+        {
+            "name": "axiomasoft/controllm-tariffler-bridge",
+            "path": "packages/tariffler-bridge",
+            "namespace": "ControLlm\\TarifflerBridge\\",
+            "profile": "laravel-package",
+            "layer": "L3",
+            "type": "integration",
+            "owns": [
+                "Coordination",
+                "Laravel",
+                "Meters",
+                "Plugins"
+            ]
         }
     ],
     "gates": {
@@ -74,7 +88,8 @@
             "controllm": [
                 "axiomasoft/controllm-core",
                 "axiomasoft/controllm-filament",
-                "axiomasoft/controllm-proxyma-bridge"
+                "axiomasoft/controllm-proxyma-bridge",
+                "axiomasoft/controllm-tariffler-bridge"
             ]
         }
     }

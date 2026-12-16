@@ -9,4 +9,5 @@ parameters:
         - packages/core/src
         - packages/filament/src
         - packages/proxyma-bridge/src
+        - packages/tariffler-bridge/src
         - scripts
