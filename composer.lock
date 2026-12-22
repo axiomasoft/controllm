@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "96888af43b7a887487ac29e892e32bb0",
+    "content-hash": "bbbf439104f751a3e0161c00ded1cd3e",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -204,13 +204,13 @@
             "dist": {
                 "type": "path",
                 "url": "packages/proxyma-bridge",
-                "reference": "6a9dd57dcfc64f992dc2ca3267444c2b50ee6842"
+                "reference": "bb32b95dcb52490422686f77bf2a06e1cede7a90"
             },
             "require": {
                 "axiomasoft/controllm-core": "self.version",
                 "axiomasoft/packman": "^0.1.2",
                 "axiomasoft/packman-plugins": "^0.1.2",
-                "axiomasoft/proxyma-core": "^1.1",
+                "axiomasoft/proxyma-core": "^1.4.0-RC1",
                 "php": ">=8.4 <8.7"
             },
             "type": "library",
@@ -598,11 +598,11 @@
         },
         {
             "name": "axiomasoft/proxyma-core",
-            "version": "1.1.x-dev",
+            "version": "1.4.x-dev",
             "dist": {
                 "type": "path",
                 "url": "../proxyma/packages/core",
-                "reference": "cb4985e1996c32bcec9cfa3f865e0896e04b59fe"
+                "reference": "9e548198868ffc0f1b54361253232f7b8aef4962"
             },
             "require": {
                 "axiomasoft/packman": "^0.1.2",
@@ -620,7 +620,7 @@
                 "illuminate/encryption": "^13.0",
                 "illuminate/events": "^13.0",
                 "illuminate/support": "^13.0",
-                "php": ">=8.4 <8.7",
+                "php": ">=8.5 <8.7",
                 "psr/log": "^3.0",
                 "symfony/http-foundation": "^7.4 || ^8.0",
                 "symfony/process": "^7.4 || ^8.0"

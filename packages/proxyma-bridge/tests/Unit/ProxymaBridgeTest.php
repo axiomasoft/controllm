@@ -37,6 +37,7 @@ use Proxyma\Domain\Execution\ClaimCandidate;
 use Proxyma\Domain\Execution\CommitLatch;
 use Proxyma\Domain\Execution\ContentHash;
 use Proxyma\Domain\Execution\DecodedTextBody;
+use Proxyma\Domain\Execution\DispatchWindowExpired;
 use Proxyma\Domain\Execution\ExecutionBlocked;
 use Proxyma\Domain\Execution\ExecutionContext;
 use Proxyma\Domain\Execution\ExecutionResult;
@@ -296,12 +297,12 @@ it('enforces single-use, maps outcomes, and propagates provedNotSent on Dispatch
     {
         public ?AttemptResult $nextResult = null;
 
-        public bool $throwExpired = false;
+        public ?LogicException $failure = null;
 
         public function sendOnce(AuthorizedWireRequest $request): AttemptResult
         {
-            if ($this->throwExpired) {
-                throw new LogicException('Authorized wire capability expired before physical send.');
+            if ($this->failure !== null) {
+                throw $this->failure;
             }
 
             return $this->nextResult ?? AttemptResult::delivered(
@@ -354,7 +355,7 @@ it('enforces single-use, maps outcomes, and propagates provedNotSent on Dispatch
     };
 
     $authorized2 = makeAuthorizedWireRequest($wire, $physicalCallId, $futureNs);
-    $sink->throwExpired = true;
+    $sink->failure = new DispatchWindowExpired('late');
     $expiredTransport = new ProxymaPreparedTransport(
         request: $authorized2,
         expected: $wire,
@@ -374,9 +375,28 @@ it('enforces single-use, maps outcomes, and propagates provedNotSent on Dispatch
             ->and($e->transportAttemptId)->toBe($physicalCallId);
     }
 
+    $unproved = new ProxymaPreparedTransport(
+        makeAuthorizedWireRequest($wire, $physicalCallId, $futureNs), $wire, $physicalCallId,
+        $futureNs, $sink, static fn (): bool => true, connection: 'sqlite',
+    );
+    try {
+        $unproved->sendOnce($wire);
+        test()->fail('Expected unproved expiry');
+    } catch (DispatchWindowExpiredException $e) {
+        expect($e->provedNotSent)->toBeFalse()
+            ->and($e->getPrevious())->toBe($sink->failure);
+    }
+
+    $sink->failure = new LogicException('Authorized wire capability expired before physical send.');
+    $unrelated = new ProxymaPreparedTransport(
+        makeAuthorizedWireRequest($wire, $physicalCallId, $futureNs), $wire, $physicalCallId,
+        $futureNs, $sink, static fn (): bool => true, new ProxymaDispatchProofVerifier($proofs), connection: 'sqlite',
+    );
+    expect(fn () => $unrelated->sendOnce($wire))->toThrow($sink->failure);
+
     // Cancelled without metrics maps to Deadline + cancelledBeforeDispatch = true -> hasPositivePreSendProof() = true (S-2)
     $authorized3 = makeAuthorizedWireRequest($wire, $physicalCallId, $futureNs);
-    $sink->throwExpired = false;
+    $sink->failure = null;
     $sink->nextResult = AttemptResult::failed(TransportFailure::Cancelled);
     $cancelledTransport = new ProxymaPreparedTransport(
         request: $authorized3,

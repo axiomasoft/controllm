@@ -20,6 +20,7 @@ use Packman\Attributes\Api;
 use Proxyma\Contracts\Execution\PhysicalTransport;
 use Proxyma\Domain\Execution\AttemptResult;
 use Proxyma\Domain\Execution\AuthorizedWireRequest;
+use Proxyma\Domain\Execution\DispatchWindowExpired;
 use Proxyma\Domain\Execution\RawResponseBody;
 use Proxyma\Domain\Execution\TransportFailure;
 use Proxyma\Domain\Policy\TenantKey;
@@ -78,16 +79,8 @@ final class ProxymaPreparedTransport implements PreparedTransport
         if (Monotonic::nanoseconds() > $this->latestStartNs || ! ($this->canStart)()) {
             try {
                 $this->request->consume();
-            } catch (LogicException $exception) {
-                $proved = $this->verifyRefusedNotSent();
-
-                throw new DispatchWindowExpiredException(
-                    message: $exception->getMessage(),
-                    provedNotSent: $proved,
-                    transportAttemptId: $this->physicalCallId,
-                    evidenceCode: $proved ? 'dispatch_refused_not_sent' : 'dispatch_window_expired_unproven',
-                    previous: $exception,
-                );
+            } catch (DispatchWindowExpired $exception) {
+                throw $this->expired($exception);
             }
 
             // Self-consuming the single-use capability prior to invoking PhysicalTransport::sendOnce()
@@ -102,21 +95,24 @@ final class ProxymaPreparedTransport implements PreparedTransport
 
         try {
             $result = $this->sink->sendOnce($this->request);
-        } catch (LogicException $exception) {
-            if ($this->verifyRefusedNotSent()) {
-                throw new DispatchWindowExpiredException(
-                    message: $exception->getMessage(),
-                    provedNotSent: true,
-                    transportAttemptId: $this->physicalCallId,
-                    evidenceCode: 'dispatch_refused_not_sent',
-                    previous: $exception,
-                );
-            }
-
-            throw $exception;
+        } catch (DispatchWindowExpired $exception) {
+            throw $this->expired($exception);
         }
 
         return self::mapOutcome($this->physicalCallId, $result);
+    }
+
+    private function expired(DispatchWindowExpired $exception): DispatchWindowExpiredException
+    {
+        $proved = $this->verifyRefusedNotSent();
+
+        return new DispatchWindowExpiredException(
+            message: $exception->getMessage(),
+            provedNotSent: $proved,
+            transportAttemptId: $this->physicalCallId,
+            evidenceCode: $proved ? 'dispatch_refused_not_sent' : 'dispatch_window_expired_unproven',
+            previous: $exception,
+        );
     }
 
     private function verifyRefusedNotSent(): bool
