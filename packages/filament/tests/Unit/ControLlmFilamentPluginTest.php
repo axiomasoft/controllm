@@ -18,6 +18,7 @@ use ControLlm\Filament\Resources\LlmModels\Pages\EditLlmModel;
 use ControLlm\Filament\Resources\LlmModels\Schemas\LlmModelForm;
 use ControLlm\Filament\Resources\LlmRoutingPolicies\LlmRoutingPolicyResource;
 use ControLlm\Filament\Resources\Prompts\PromptResource;
+use ControLlm\Filament\Resources\Providers\Pages\CreateProvider;
 use ControLlm\Filament\Resources\Providers\ProviderResource;
 use ControLlm\Filament\Support\DefaultPromptScopePresentation;
 use ControLlm\Filament\Support\NullSubjectLinkResolver;
@@ -27,6 +28,7 @@ use ControLlm\Laravel\ControLlmServiceProvider;
 use Filament\Facades\Filament;
 use Filament\FilamentServiceProvider;
 use Filament\Panel;
+use Filament\Schemas\Schema;
 use Filament\Support\SupportServiceProvider;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -207,5 +209,22 @@ it('switches catalogue and prompt text at runtime without translating protocol v
             ->and(array_keys($options))->toBe(array_keys(LlmModelForm::EFFORTS))
             ->and($options['high'])->toBe($locale === 'ru' ? 'Высокий' : 'High')
             ->and(OptionLabels::label('custom_effort'))->toBe('custom_effort');
+    }
+});
+
+it('renders provider connection fields in the current locale without changing transport codes', function (): void {
+    foreach ([
+        'ru' => ['Код провайдера', 'Тип подключения', 'Тип транспорта', 'Адрес API'],
+        'en' => ['Provider code', 'Driver', 'Transport kind', 'API Base URL'],
+    ] as $locale => $labels) {
+        app()->setLocale($locale);
+        $fields = ProviderResource::form(Schema::make(new CreateProvider))->getFlatFields(withHidden: true);
+        expect([
+            $fields['code']->getLabel(),
+            $fields['driver']->getLabel(),
+            $fields['transport_kind']->getLabel(),
+            $fields['base_url']->getLabel(),
+        ])->toBe($labels)
+            ->and($fields['transport_kind']->getDefaultState())->toBe('direct_api');
     }
 });
