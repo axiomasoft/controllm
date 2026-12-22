@@ -16,6 +16,12 @@ final class ViewPrompt extends ViewRecord
     protected static string $resource = PromptResource::class;
 
     #[Override]
+    public function getTitle(): string
+    {
+        return __('controllm::controllm.titles.view_prompt');
+    }
+
+    #[Override]
     protected function getHeaderActions(): array
     {
         return [

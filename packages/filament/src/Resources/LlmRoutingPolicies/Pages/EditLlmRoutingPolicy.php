@@ -19,6 +19,12 @@ final class EditLlmRoutingPolicy extends EditRecord
     protected static string $resource = LlmRoutingPolicyResource::class;
 
     #[Override]
+    public function getTitle(): string
+    {
+        return __('controllm::controllm.titles.edit_llm_routing_policy');
+    }
+
+    #[Override]
     protected function getHeaderActions(): array
     {
         return [

@@ -15,6 +15,12 @@ final class CreateLlmRoutingPolicy extends CreateRecord
 {
     protected static string $resource = LlmRoutingPolicyResource::class;
 
+    #[Override]
+    public function getTitle(): string
+    {
+        return __('controllm::controllm.titles.create_llm_routing_policy');
+    }
+
     /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>

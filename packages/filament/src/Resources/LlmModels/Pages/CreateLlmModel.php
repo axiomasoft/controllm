@@ -15,6 +15,12 @@ final class CreateLlmModel extends CreateRecord
 {
     protected static string $resource = LlmModelResource::class;
 
+    #[Override]
+    public function getTitle(): string
+    {
+        return __('controllm::controllm.titles.create_llm_model');
+    }
+
     /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>

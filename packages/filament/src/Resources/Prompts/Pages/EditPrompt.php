@@ -17,6 +17,12 @@ final class EditPrompt extends EditRecord
     protected static string $resource = PromptResource::class;
 
     #[Override]
+    public function getTitle(): string
+    {
+        return __('controllm::controllm.titles.edit_prompt');
+    }
+
+    #[Override]
     protected function getHeaderActions(): array
     {
         return [

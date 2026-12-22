@@ -17,8 +17,10 @@ use ControLlm\Filament\Resources\LlmModels\LlmModelResource;
 use ControLlm\Filament\Resources\LlmModels\Pages\EditLlmModel;
 use ControLlm\Filament\Resources\LlmModels\Schemas\LlmModelForm;
 use ControLlm\Filament\Resources\LlmRoutingPolicies\LlmRoutingPolicyResource;
+use ControLlm\Filament\Resources\Prompts\Pages\ViewPrompt;
 use ControLlm\Filament\Resources\Prompts\PromptResource;
 use ControLlm\Filament\Resources\Providers\Pages\CreateProvider;
+use ControLlm\Filament\Resources\Providers\Pages\EditProvider;
 use ControLlm\Filament\Resources\Providers\ProviderResource;
 use ControLlm\Filament\Support\DefaultPromptScopePresentation;
 use ControLlm\Filament\Support\NullSubjectLinkResolver;
@@ -226,5 +228,19 @@ it('renders provider connection fields in the current locale without changing tr
             $fields['base_url']->getLabel(),
         ])->toBe($labels)
             ->and($fields['transport_kind']->getDefaultState())->toBe('direct_api');
+    }
+});
+
+it('renders complete page titles in the current locale without concatenating model labels', function (): void {
+    $create = new CreateProvider;
+    $edit = new EditProvider;
+    $view = new ViewPrompt;
+
+    foreach ([
+        'ru' => ['Создание провайдера', 'Редактирование провайдера', 'Просмотр инструкции'],
+        'en' => ['Create provider', 'Edit provider', 'View prompt'],
+    ] as $locale => $titles) {
+        app()->setLocale($locale);
+        expect([$create->getTitle(), $edit->getTitle(), $view->getTitle()])->toBe($titles);
     }
 });

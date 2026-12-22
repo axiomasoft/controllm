@@ -71,6 +71,18 @@ return [
         'beyond_horizon' => ' · часть периода вне горизонта — данных нет, партиции старше retention удалены',
         'dataset_label' => 'Расход (USD)',
     ],
+    'titles' => [
+        'create_provider' => 'Создание провайдера',
+        'edit_provider' => 'Редактирование провайдера',
+        'create_prompt' => 'Создание инструкции',
+        'edit_prompt' => 'Редактирование инструкции',
+        'view_prompt' => 'Просмотр инструкции',
+        'create_llm_account' => 'Создание аккаунта',
+        'create_llm_model' => 'Создание модели',
+        'create_llm_routing_policy' => 'Создание правила выбора модели',
+        'edit_llm_routing_policy' => 'Редактирование правила выбора модели',
+        'view_llm_routing_policy' => 'Просмотр правила выбора модели',
+    ],
     'ui' => [
         '10_min_guard' => 'Лимит за 10 минут',
         '10_minute_spend_guard_microusd' => 'Лимит расходов за 10 минут (микроUSD)',

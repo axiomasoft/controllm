@@ -71,6 +71,18 @@ return [
         'beyond_horizon' => ' · part of the period is beyond retention horizon',
         'dataset_label' => 'Spend (USD)',
     ],
+    'titles' => [
+        'create_provider' => 'Create provider',
+        'edit_provider' => 'Edit provider',
+        'create_prompt' => 'Create prompt',
+        'edit_prompt' => 'Edit prompt',
+        'view_prompt' => 'View prompt',
+        'create_llm_account' => 'Create account',
+        'create_llm_model' => 'Create LLM model',
+        'create_llm_routing_policy' => 'Create routing policy',
+        'edit_llm_routing_policy' => 'Edit routing policy',
+        'view_llm_routing_policy' => 'View routing policy',
+    ],
     'ui' => [
         '10_min_guard' => '10-min guard',
         '10_minute_spend_guard_microusd' => '10-minute spend guard (microUSD)',

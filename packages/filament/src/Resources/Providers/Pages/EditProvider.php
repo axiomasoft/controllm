@@ -18,6 +18,12 @@ final class EditProvider extends EditRecord
     protected static string $resource = ProviderResource::class;
 
     #[Override]
+    public function getTitle(): string
+    {
+        return __('controllm::controllm.titles.edit_provider');
+    }
+
+    #[Override]
     protected function getHeaderActions(): array
     {
         return [
