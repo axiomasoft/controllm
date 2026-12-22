@@ -6,6 +6,7 @@ namespace ControLlm\Filament\Resources\LlmAccounts\Actions;
 
 use Closure;
 use ControLlm\Application\Actions\RecordAccountTopUpAction;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Filament\Resources\LlmAccounts\LlmAccountResource;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use Filament\Actions\Action;
@@ -25,12 +26,12 @@ final class RecordAccountTopUpUiAction
     public static function make(): Action
     {
         return Action::make('record_top_up')
-            ->label('Record Top-Up')
+            ->label(__('controllm::controllm.ui.record_top_up'))
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('success')
-            ->modalHeading('Record LLM Account Balance Top-Up')
-            ->modalDescription('Atomically increments deposited credit, appends credit_top_up ledger entry, and clears balance_exhausted holds.')
-            ->modalSubmitActionLabel('Record')
+            ->modalHeading(__('controllm::controllm.ui.record_llm_account_balance_top_up'))
+            ->modalDescription(__('controllm::controllm.ui.credit_help'))
+            ->modalSubmitActionLabel(__('controllm::controllm.ui.record'))
             ->visible(static fn (?LlmAccount $record): bool => $record instanceof LlmAccount && $record->billing_mode !== 'subscription_quota' && LlmAccountResource::canEdit($record))
             ->authorize(static fn (?LlmAccount $record): bool => $record instanceof LlmAccount && $record->billing_mode !== 'subscription_quota' && LlmAccountResource::canEdit($record))
             ->schema([
@@ -39,19 +40,19 @@ final class RecordAccountTopUpUiAction
                     ->required()
                     ->uuid(),
                 TextInput::make('amount_usd')
-                    ->label('Top-up amount (USD)')
+                    ->label(__('controllm::controllm.ui.top_up_amount_usd'))
                     ->placeholder('50.00')
                     ->required()
                     ->regex('/^\d+(\.\d{1,6})?$/')
                     ->rules([
                         static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
                             if (! is_string($value) || ! is_numeric(trim($value)) || bccomp(trim($value), '0', 6) <= 0) {
-                                $fail('Top-up amount must be strictly greater than 0 USD.');
+                                $fail(__('controllm::controllm.ui.positive_top_up'));
                             }
                         },
                     ]),
                 Textarea::make('reason')
-                    ->label('Reason / payment reference')
+                    ->label(__('controllm::controllm.ui.reason_payment_reference'))
                     ->required()
                     ->maxLength(500)
                     ->rows(3),
@@ -80,8 +81,8 @@ final class RecordAccountTopUpUiAction
 
                 Notification::make()
                     ->success()
-                    ->title('Top-up recorded')
-                    ->body("Account '{$updated->label}': estimated remaining {$remainingFormatted}, status {$updated->status}.")
+                    ->title(__('controllm::controllm.ui.top_up_recorded'))
+                    ->body(__('controllm::controllm.ui.topped_up', ['account' => $updated->label, 'balance' => $remainingFormatted, 'status' => OptionLabels::label($updated->status)]))
                     ->send();
             });
     }

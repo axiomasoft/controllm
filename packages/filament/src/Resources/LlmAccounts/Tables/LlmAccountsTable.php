@@ -6,6 +6,7 @@ namespace ControLlm\Filament\Resources\LlmAccounts\Tables;
 
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Database\SchemaTables;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Filament\Resources\LlmAccounts\Actions\ActivateLlmAccountUiAction;
 use ControLlm\Filament\Resources\LlmAccounts\Actions\RecordAccountTopUpUiAction;
 use ControLlm\Filament\Resources\LlmAccounts\Schemas\LlmAccountForm;
@@ -67,22 +68,22 @@ final class LlmAccountsTable
             ->defaultSort('label')
             ->columns([
                 TextColumn::make('label')
-                    ->label('Account')
+                    ->label(__('controllm::controllm.ui.account'))
                     ->searchable()
                     ->sortable()
                     ->description(static fn (LlmAccount $record): string => $record->budget_account_id),
                 TextColumn::make('provider.code')
-                    ->label('Provider')
+                    ->label(__('controllm::controllm.ui.provider'))
                     ->badge()
                     ->sortable(),
                 TextColumn::make('execution_via')
-                    ->label('Channel')
-                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmAccountForm::EXECUTION_VIA[$state] ?? $state))
+                    ->label(__('controllm::controllm.ui.channel'))
+                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state, LlmAccountForm::EXECUTION_VIA[$state] ?? $state)))
                     ->badge()
                     ->visibleFrom('md'),
                 TextColumn::make('status')
-                    ->label('Status')
-                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmAccountForm::STATUSES[$state] ?? $state))
+                    ->label(__('controllm::controllm.ui.status'))
+                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state, LlmAccountForm::STATUSES[$state] ?? $state)))
                     ->badge()
                     ->color(static fn (?string $state): string => match ($state) {
                         'active' => 'success',
@@ -92,7 +93,7 @@ final class LlmAccountsTable
                     })
                     ->sortable(),
                 TextColumn::make('estimated_remaining')
-                    ->label('Balance / Quota')
+                    ->label(__('controllm::controllm.ui.balance_quota'))
                     ->state(static function (LlmAccount $record): string {
                         if ($record->billing_mode === 'subscription_quota') {
                             /** @var LlmAccountQuotaSnapshot|null $snapshot */
@@ -108,7 +109,7 @@ final class LlmAccountsTable
                                 ? sprintf('%.0f%%', $snapshot->window_7d_used_fraction * 100)
                                 : $snapshot->window_7d_state;
 
-                            return "— (subscription · 5h: {$w5}, 7d: {$w7})";
+                            return __('controllm::controllm.ui.subscription', ['short' => $w5, 'long' => $w7]);
                         }
 
                         if ($record->provider_reported_spent_micros !== null) {
@@ -116,8 +117,8 @@ final class LlmAccountsTable
                             $remaining = $record->estimatedRemainingMicros();
 
                             return $remaining === null
-                                ? "Spent: {$spent}"
-                                : 'Rem: $'.bcdiv((string) $remaining, '1000000', 2)." (spent {$spent})";
+                                ? __('controllm::controllm.ui.spent', ['spent' => $spent])
+                                : __('controllm::controllm.ui.remaining', ['balance' => bcdiv((string) $remaining, '1000000', 2), 'spent' => $spent]);
                         }
 
                         $remaining = $record->estimatedRemainingMicros();
@@ -125,7 +126,7 @@ final class LlmAccountsTable
                         return $remaining === null ? '— (no API billing)' : '$'.bcdiv((string) $remaining, '1000000', 2);
                     }),
                 TextColumn::make('usage_tokens')
-                    ->label('Calls / Tokens')
+                    ->label(__('controllm::controllm.ui.calls_tokens'))
                     ->state(static function (LlmAccount $record): string {
                         $rawCalls = $record->getAttribute('total_calls');
                         $rawIn = $record->getAttribute('total_input_tokens');
@@ -141,18 +142,18 @@ final class LlmAccountsTable
                     })
                     ->visibleFrom('md'),
                 TextColumn::make('concurrency')
-                    ->label('Slots')
+                    ->label(__('controllm::controllm.ui.slots'))
                     ->state(static fn (LlmAccount $record): string => "{$record->active_inflight}/{$record->max_concurrency}")
                     ->visibleFrom('md'),
                 IconColumn::make('locally_enabled')
-                    ->label('Enabled')
+                    ->label(__('controllm::controllm.ui.enabled'))
                     ->boolean(),
                 IconColumn::make('is_available_remote')
-                    ->label('Remote')
+                    ->label(__('controllm::controllm.ui.remote'))
                     ->boolean()
                     ->visibleFrom('lg'),
                 TextColumn::make('last_synced_at')
-                    ->label('Synced')
+                    ->label(__('controllm::controllm.ui.synced'))
                     ->dateTime()
                     ->placeholder('—')
                     ->sortable()
@@ -160,16 +161,16 @@ final class LlmAccountsTable
             ])
             ->filters([
                 SelectFilter::make('execution_via')
-                    ->label('Channel')
-                    ->options(LlmAccountForm::EXECUTION_VIA),
+                    ->label(__('controllm::controllm.ui.channel'))
+                    ->options(OptionLabels::translate(LlmAccountForm::EXECUTION_VIA)),
                 SelectFilter::make('billing_mode')
-                    ->label('Billing mode')
-                    ->options(LlmAccountForm::BILLING_MODES),
+                    ->label(__('controllm::controllm.ui.billing_mode'))
+                    ->options(OptionLabels::translate(LlmAccountForm::BILLING_MODES)),
                 SelectFilter::make('status')
-                    ->label('Status')
-                    ->options(LlmAccountForm::STATUSES),
+                    ->label(__('controllm::controllm.ui.status'))
+                    ->options(OptionLabels::translate(LlmAccountForm::STATUSES)),
                 TernaryFilter::make('locally_enabled')
-                    ->label('Locally enabled'),
+                    ->label(__('controllm::controllm.ui.locally_enabled')),
             ])
             ->recordActions([
                 ActivateLlmAccountUiAction::make(),

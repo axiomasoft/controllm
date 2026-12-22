@@ -8,12 +8,14 @@ use ControLlm\Filament\Contracts\PromptScopePresentation;
 use ControLlm\Filament\Contracts\SubjectLinkResolver;
 use ControLlm\Filament\ControLlmPlugin;
 use ControLlm\Filament\Internal\ControLlmSurfaceGate;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Filament\Laravel\ControLlmFilamentServiceProvider;
 use ControLlm\Filament\Pages\PromptCompositionPage;
 use ControLlm\Filament\Resources\ExecutionTargets\ExecutionTargetResource;
 use ControLlm\Filament\Resources\LlmAccounts\LlmAccountResource;
 use ControLlm\Filament\Resources\LlmModels\LlmModelResource;
 use ControLlm\Filament\Resources\LlmModels\Pages\EditLlmModel;
+use ControLlm\Filament\Resources\LlmModels\Schemas\LlmModelForm;
 use ControLlm\Filament\Resources\LlmRoutingPolicies\LlmRoutingPolicyResource;
 use ControLlm\Filament\Resources\Prompts\PromptResource;
 use ControLlm\Filament\Resources\Providers\ProviderResource;
@@ -29,6 +31,7 @@ use Filament\Support\SupportServiceProvider;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Livewire\LivewireServiceProvider;
 use Packman\PackmanServiceProvider;
 use Packman\Panels\Data\Subjects\SubjectNode;
@@ -177,4 +180,32 @@ it('keeps extension fields and omitted JSON sections while replacing selected TT
     $data = $save->invoke($page, ['pricing' => ['input_per_1m' => '42']]);
     expect($data['pricing'])->toBe(['extra' => 'retain', 'input_per_1m' => 42])
         ->and($data['capabilities']['extra'])->toBe(['nested' => true]);
+});
+
+it('resolves both dictionaries without fallback and preserves interpolation parameters', function (): void {
+    $root = dirname(__DIR__, 2).'/resources/lang/';
+    $en = Arr::dot(require $root.'en/controllm.php');
+    $ru = Arr::dot(require $root.'ru/controllm.php');
+    expect(array_keys($ru))->toEqualCanonicalizing(array_keys($en));
+
+    foreach ($en as $key => $message) {
+        $path = 'controllm::controllm.'.$key;
+        expect(__($path, [], 'en'))->toBe($message)->not->toBe($path)
+            ->and(__($path, [], 'ru'))->toBe($ru[$key])->not->toBe($path);
+        preg_match_all('/:[a-z_]+/', $message, $english);
+        preg_match_all('/:[a-z_]+/', $ru[$key], $russian);
+        expect($russian[0])->toEqualCanonicalizing($english[0]);
+    }
+});
+
+it('switches catalogue and prompt text at runtime without translating protocol values', function (): void {
+    foreach (['ru', 'en'] as $locale) {
+        app()->setLocale($locale);
+        $options = OptionLabels::translate(LlmModelForm::EFFORTS);
+        expect(ProviderResource::getModelLabel())->toBe($locale === 'ru' ? 'Провайдер' : 'Provider')
+            ->and(__('controllm::controllm.ui.prompt_settings'))->toBe($locale === 'ru' ? 'Настройки инструкции' : 'Prompt Settings')
+            ->and(array_keys($options))->toBe(array_keys(LlmModelForm::EFFORTS))
+            ->and($options['high'])->toBe($locale === 'ru' ? 'Высокий' : 'High')
+            ->and(OptionLabels::label('custom_effort'))->toBe('custom_effort');
+    }
 });

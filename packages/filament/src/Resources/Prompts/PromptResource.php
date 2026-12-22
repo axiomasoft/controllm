@@ -38,6 +38,18 @@ final class PromptResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return __('controllm::controllm.ui.resource_prompt');
+    }
+
+    #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return __('controllm::controllm.navigation.instructions');
+    }
+
+    #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
     {
         return ControLlmPlugin::get()->getPromptNavigationGroup();

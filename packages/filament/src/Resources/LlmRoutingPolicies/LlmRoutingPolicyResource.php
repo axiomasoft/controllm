@@ -37,6 +37,18 @@ final class LlmRoutingPolicyResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return __('controllm::controllm.ui.resource_llm_routing_policy');
+    }
+
+    #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return __('controllm::controllm.navigation.policies');
+    }
+
+    #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
     {
         return ControLlmPlugin::get()->getRoutingNavigationGroup();

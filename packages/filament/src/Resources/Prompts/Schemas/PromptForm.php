@@ -23,26 +23,26 @@ final class PromptForm
     {
         return $schema
             ->components([
-                Section::make('Prompt Status')
+                Section::make(__('controllm::controllm.ui.prompt_status'))
                     ->schema([
                         Placeholder::make('is_protected_hint')
                             ->label('')
-                            ->content('Canonical prompts (is_protected) are managed via seeders. Panel entries are operator supplements.')
+                            ->content(__('controllm::controllm.ui.canonical_help'))
                             ->columnSpanFull(),
                     ]),
-                Section::make('Scope & Step')
+                Section::make(__('controllm::controllm.ui.scope_step'))
                     ->schema([
                         Select::make('scope_key')
-                            ->label('Scope')
+                            ->label(__('controllm::controllm.ui.scope'))
                             ->options(static fn (): array => ControLlmPlugin::get()->getPromptScopePresentation()->scopeOptions())
                             ->live()
                             ->required(),
                         Textarea::make('key')
-                            ->label('Prompt key')
+                            ->label(__('controllm::controllm.ui.prompt_key'))
                             ->required()
                             ->columnSpanFull(),
                         Select::make('step')
-                            ->label('Step')
+                            ->label(__('controllm::controllm.ui.step'))
                             ->options(static function (Get $get): array {
                                 $value = $get('scope_key');
                                 $scopeKey = is_string($value) && $value !== '' ? $value : 'any';
@@ -54,26 +54,26 @@ final class PromptForm
                             ->columnSpanFull(),
                     ])
                     ->columns(2),
-                Section::make('Prompt Content')
+                Section::make(__('controllm::controllm.ui.prompt_content'))
                     ->schema([
                         Textarea::make('content')
-                            ->label('Content')
+                            ->label(__('controllm::controllm.ui.content'))
                             ->required()
                             ->columnSpanFull(),
                     ]),
-                Section::make('Version & Activation')
+                Section::make(__('controllm::controllm.ui.version_activation'))
                     ->schema([
                         TextInput::make('version')
-                            ->label('Version')
+                            ->label(__('controllm::controllm.ui.version'))
                             ->required()
                             ->numeric(),
                         TextInput::make('priority')
-                            ->label('Priority')
+                            ->label(__('controllm::controllm.ui.priority'))
                             ->required()
                             ->numeric()
                             ->default(0),
                         Toggle::make('is_active')
-                            ->label('Active')
+                            ->label(__('controllm::controllm.ui.active'))
                             ->required(),
                     ])
                     ->columns(3),

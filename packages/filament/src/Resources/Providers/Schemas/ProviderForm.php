@@ -29,29 +29,29 @@ final class ProviderForm
     {
         return $schema
             ->components([
-                Section::make('Provider Connection')
+                Section::make(__('controllm::controllm.ui.provider_connection'))
                     ->schema([
                         TextInput::make('code')
-                            ->label('Provider code')
+                            ->label(__('controllm::controllm.ui.provider_code'))
                             ->required()
                             ->maxLength(64)
                             ->regex('/^[a-z0-9][a-z0-9_-]{0,63}$/')
                             ->unique(table: Provider::class, column: 'code', ignoreRecord: true)
                             ->columnSpanFull(),
                         TextInput::make('driver')
-                            ->label('Driver')
+                            ->label(__('controllm::controllm.ui.driver'))
                             ->required()
                             ->maxLength(64)
                             ->columnSpanFull(),
                         TextInput::make('transport_kind')
-                            ->label('Transport kind')
+                            ->label(__('controllm::controllm.ui.transport_kind'))
                             ->datalist(['direct_api', 'async_gateway'])
                             ->default('direct_api')
                             ->maxLength(32)
                             ->required()
                             ->columnSpanFull(),
                         TextInput::make('base_url')
-                            ->label('API Base URL')
+                            ->label(__('controllm::controllm.ui.api_base_url'))
                             ->url()
                             ->maxLength(2048)
                             ->rules([
@@ -62,29 +62,29 @@ final class ProviderForm
                                         }
 
                                         if (! is_string($value)) {
-                                            $fail('API Base URL must be a string.');
+                                            $fail(__('controllm::controllm.ui.url_string'));
 
                                             return;
                                         }
 
                                         try {
                                             app(ProviderEndpointPolicy::class)->assertAllowed($value);
-                                        } catch (InvalidArgumentException $exception) {
-                                            $fail($exception->getMessage());
+                                        } catch (InvalidArgumentException) {
+                                            $fail(__('controllm::controllm.ui.bad_url'));
                                         }
                                     };
                                 },
                             ])
                             ->columnSpanFull(),
                     ]),
-                Section::make('Parameters & Availability')
+                Section::make(__('controllm::controllm.ui.parameters_availability'))
                     ->schema([
                         KeyValue::make('connection_config')
-                            ->label('Connection config')
+                            ->label(__('controllm::controllm.ui.connection_config'))
                             ->formatStateUsing(static fn (mixed $state): array => is_array($state) ? self::editableConnectionConfig($state) : [])
                             ->columnSpanFull(),
                         Toggle::make('is_active')
-                            ->label('Active')
+                            ->label(__('controllm::controllm.ui.active'))
                             ->default(true)
                             ->required(),
                     ])

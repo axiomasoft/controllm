@@ -6,6 +6,7 @@ namespace ControLlm\Filament\Resources\LlmAccounts\Schemas;
 
 use ControLlm\Configuration\ControLlmOptions;
 use ControLlm\Database\SchemaTables;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -75,17 +76,17 @@ final class LlmAccountInfolist
     {
         return $schema
             ->components([
-                Section::make('Account Passport')
+                Section::make(__('controllm::controllm.ui.account_passport'))
                     ->schema([
-                        TextEntry::make('label')->label('Label'),
-                        TextEntry::make('provider.code')->label('Provider'),
+                        TextEntry::make('label')->label(__('controllm::controllm.ui.label')),
+                        TextEntry::make('provider.code')->label(__('controllm::controllm.ui.provider')),
                         TextEntry::make('execution_via')
-                            ->label('Channel')
-                            ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmAccountForm::EXECUTION_VIA[$state] ?? $state))
+                            ->label(__('controllm::controllm.ui.channel'))
+                            ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state, LlmAccountForm::EXECUTION_VIA[$state] ?? $state)))
                             ->badge(),
                         TextEntry::make('status')
-                            ->label('Status')
-                            ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmAccountForm::STATUSES[$state] ?? $state))
+                            ->label(__('controllm::controllm.ui.status'))
+                            ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state, LlmAccountForm::STATUSES[$state] ?? $state)))
                             ->badge()
                             ->color(static fn (?string $state): string => match ($state) {
                                 'active' => 'success',
@@ -94,43 +95,43 @@ final class LlmAccountInfolist
                                 default => 'danger',
                             }),
                         TextEntry::make('billing_mode')
-                            ->label('Billing mode')
-                            ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmAccountForm::BILLING_MODES[$state] ?? $state))
+                            ->label(__('controllm::controllm.ui.billing_mode'))
+                            ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state, LlmAccountForm::BILLING_MODES[$state] ?? $state)))
                             ->badge(),
                         TextEntry::make('billing_tier')
-                            ->label('Billing tier')
-                            ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmAccountForm::ALLOWED_BILLING_TIERS[$state] ?? $state))
+                            ->label(__('controllm::controllm.ui.billing_tier'))
+                            ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state, LlmAccountForm::ALLOWED_BILLING_TIERS[$state] ?? $state)))
                             ->badge(),
-                        TextEntry::make('budget_account_id')->label('Budget account'),
-                        TextEntry::make('billing_group_id')->label('Billing group')->placeholder('—'),
-                        TextEntry::make('credential_key')->label('Credential key')->placeholder('—'),
+                        TextEntry::make('budget_account_id')->label(__('controllm::controllm.ui.budget_account')),
+                        TextEntry::make('billing_group_id')->label(__('controllm::controllm.ui.billing_group'))->placeholder('—'),
+                        TextEntry::make('credential_key')->label(__('controllm::controllm.ui.credential_key'))->placeholder('—'),
                         TextEntry::make('concurrency_summary')
-                            ->label('Inflight / max slots')
+                            ->label(__('controllm::controllm.ui.inflight_max_slots'))
                             ->state(static fn (LlmAccount $record): string => "{$record->active_inflight} / {$record->max_concurrency}"),
-                        IconEntry::make('locally_enabled')->label('Locally enabled')->boolean(),
-                        IconEntry::make('is_available_remote')->label('Available remotely')->boolean(),
+                        IconEntry::make('locally_enabled')->label(__('controllm::controllm.ui.locally_enabled'))->boolean(),
+                        IconEntry::make('is_available_remote')->label(__('controllm::controllm.ui.available_remotely'))->boolean(),
                     ])
                     ->columns(3),
 
-                Section::make('Actual Calls & Tokens')
+                Section::make(__('controllm::controllm.ui.actual_calls_tokens'))
                     ->schema([
                         TextEntry::make('stats_calls')
-                            ->label('Total calls')
+                            ->label(__('controllm::controllm.ui.total_calls'))
                             ->state(static fn (LlmAccount $record): string => number_format(self::loadTokenStats($record)['calls'], 0, '.', ' ')),
                         TextEntry::make('stats_input')
-                            ->label('Input tokens (uncached)')
+                            ->label(__('controllm::controllm.ui.input_tokens_uncached'))
                             ->state(static fn (LlmAccount $record): string => number_format(self::loadTokenStats($record)['input'], 0, '.', ' ')),
                         TextEntry::make('stats_cached')
-                            ->label('Cached tokens')
+                            ->label(__('controllm::controllm.ui.cached_tokens'))
                             ->state(static fn (LlmAccount $record): string => number_format(self::loadTokenStats($record)['cached'], 0, '.', ' ')),
                         TextEntry::make('stats_output')
-                            ->label('Output tokens')
+                            ->label(__('controllm::controllm.ui.output_tokens'))
                             ->state(static fn (LlmAccount $record): string => number_format(self::loadTokenStats($record)['output'], 0, '.', ' ')),
                         TextEntry::make('stats_thinking')
-                            ->label('Thinking tokens')
+                            ->label(__('controllm::controllm.ui.thinking_tokens'))
                             ->state(static fn (LlmAccount $record): string => number_format(self::loadTokenStats($record)['thinking'], 0, '.', ' ')),
                         TextEntry::make('stats_total')
-                            ->label('Total tokens')
+                            ->label(__('controllm::controllm.ui.total_tokens'))
                             ->state(static function (LlmAccount $record): string {
                                 $s = self::loadTokenStats($record);
 
@@ -140,10 +141,10 @@ final class LlmAccountInfolist
                     ])
                     ->columns(3),
 
-                Section::make('Balance & Provider Billing')
+                Section::make(__('controllm::controllm.ui.balance_provider_billing'))
                     ->schema([
                         TextEntry::make('provider_reported_spent_micros')
-                            ->label('Provider-reported spend')
+                            ->label(__('controllm::controllm.ui.provider_reported_spend'))
                             ->state(static function (LlmAccount $record): string {
                                 if ($record->billing_mode === 'subscription_quota') {
                                     return '— (подписка)';
@@ -154,11 +155,11 @@ final class LlmAccountInfolist
                                     : '$'.bcdiv((string) $record->provider_reported_spent_micros, '1000000', 4);
                             }),
                         TextEntry::make('provider_spend_synced_at')
-                            ->label('Billing synced at')
+                            ->label(__('controllm::controllm.ui.billing_synced_at'))
                             ->dateTime()
                             ->placeholder('—'),
                         TextEntry::make('credit_deposited_micros')
-                            ->label('Credit deposited')
+                            ->label(__('controllm::controllm.ui.credit_deposited'))
                             ->state(static function (LlmAccount $record): string {
                                 if ($record->billing_mode === 'subscription_quota') {
                                     return '— (подписка)';
@@ -169,7 +170,7 @@ final class LlmAccountInfolist
                                     : '$'.bcdiv((string) $record->credit_deposited_micros, '1000000', 2);
                             }),
                         TextEntry::make('estimated_remaining')
-                            ->label('Estimated remaining')
+                            ->label(__('controllm::controllm.ui.estimated_remaining'))
                             ->state(static function (LlmAccount $record): string {
                                 if ($record->billing_mode === 'subscription_quota') {
                                     return '— (подписка)';
@@ -181,17 +182,17 @@ final class LlmAccountInfolist
                             ->badge()
                             ->color(static fn (LlmAccount $record): string => $record->billing_mode === 'subscription_quota' ? 'gray' : 'success'),
                         TextEntry::make('ledger_spent_micros')
-                            ->label('Ledger accrued')
+                            ->label(__('controllm::controllm.ui.ledger_accrued'))
                             ->state(static fn (LlmAccount $record): string => $record->billing_mode === 'subscription_quota'
                                 ? '— (подписка)'
                                 : '$'.bcdiv((string) ($record->ledger_spent_micros ?? 0), '1000000', 4)),
                         TextEntry::make('ledger_reserved_micros')
-                            ->label('Reserved (in-flight / unknown)')
+                            ->label(__('controllm::controllm.ui.reserved_in_flight_unknown'))
                             ->state(static fn (LlmAccount $record): string => $record->billing_mode === 'subscription_quota'
                                 ? '— (подписка)'
                                 : '$'.bcdiv((string) ($record->ledger_reserved_micros ?? 0), '1000000', 4)),
                         TextEntry::make('daily_budget_micros')
-                            ->label('Daily limit')
+                            ->label(__('controllm::controllm.ui.daily_limit'))
                             ->state(static function (LlmAccount $record): string {
                                 if ($record->billing_mode === 'subscription_quota') {
                                     return '— (подписка)';
@@ -202,7 +203,7 @@ final class LlmAccountInfolist
                                     : '$'.bcdiv((string) $record->daily_budget_micros, '1000000', 2);
                             }),
                         TextEntry::make('ten_min_spend_guard_micros')
-                            ->label('10-min guard')
+                            ->label(__('controllm::controllm.ui.10_min_guard'))
                             ->state(static function (LlmAccount $record): string {
                                 if ($record->billing_mode === 'subscription_quota') {
                                     return '— (подписка)';
@@ -213,11 +214,11 @@ final class LlmAccountInfolist
                                     : '$'.bcdiv((string) $record->ten_min_spend_guard_micros, '1000000', 2);
                             }),
                         TextEntry::make('balance_exhausted_at')
-                            ->label('Balance exhausted at')
+                            ->label(__('controllm::controllm.ui.balance_exhausted_at'))
                             ->dateTime()
                             ->placeholder('—'),
                         TextEntry::make('status_reason')
-                            ->label('Last status reason')
+                            ->label(__('controllm::controllm.ui.last_status_reason'))
                             ->placeholder('—')
                             ->columnSpanFull(),
                     ])

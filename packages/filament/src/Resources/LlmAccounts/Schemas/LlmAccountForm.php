@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Filament\Resources\LlmAccounts\Schemas;
 
 use Closure;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -45,41 +46,41 @@ final class LlmAccountForm
     {
         return $schema
             ->components([
-                Section::make('Identity & Execution Channel')
+                Section::make(__('controllm::controllm.ui.identity_execution_channel'))
                     ->schema([
                         Select::make('provider_id')
-                            ->label('Provider')
+                            ->label(__('controllm::controllm.ui.provider'))
                             ->relationship('provider', 'code')
                             ->required(),
                         TextInput::make('label')
-                            ->label('Account label')
+                            ->label(__('controllm::controllm.ui.account_label'))
                             ->required()
                             ->maxLength(128)
                             ->unique(ignoreRecord: true),
                         TextInput::make('execution_via')
-                            ->label('Execution channel')
+                            ->label(__('controllm::controllm.ui.execution_channel'))
                             ->datalist(array_keys(self::EXECUTION_VIA))
                             ->default('direct_api')
                             ->maxLength(32)
                             ->required(),
                         TextInput::make('budget_account_id')
-                            ->label('Budget account ID')
+                            ->label(__('controllm::controllm.ui.budget_account_id'))
                             ->required()
                             ->maxLength(128),
                         TextInput::make('billing_group_id')
-                            ->label('Billing group ID')
+                            ->label(__('controllm::controllm.ui.billing_group_id'))
                             ->maxLength(128)
                             ->nullable(),
                         TextInput::make('credential_key')
-                            ->label('Credential key')
+                            ->label(__('controllm::controllm.ui.credential_key'))
                             ->maxLength(128)
                             ->nullable(),
                         TextInput::make('remote_connection_id')
-                            ->label('Remote connection_id')
+                            ->label(__('controllm::controllm.ui.remote_connection_id'))
                             ->maxLength(128)
                             ->nullable(),
                         TextInput::make('remote_account_id')
-                            ->label('Remote account_id')
+                            ->label(__('controllm::controllm.ui.remote_account_id'))
                             ->uuid()
                             ->nullable()
                             ->rules([
@@ -100,34 +101,34 @@ final class LlmAccountForm
                                     }
                                     $exists = $query->getQuery()->exists();
                                     if ($exists) {
-                                        $fail('An account with this (remote_connection_id, remote_account_id) pair already exists.');
+                                        $fail(__('controllm::controllm.ui.duplicate_account'));
                                     }
                                 },
                             ]),
                         TextInput::make('remote_provider')
-                            ->label('Remote provider')
+                            ->label(__('controllm::controllm.ui.remote_provider'))
                             ->maxLength(64)
                             ->nullable(),
                     ])
                     ->columns(2),
 
-                Section::make('Billing, Limits & Overspend Protection')
+                Section::make(__('controllm::controllm.ui.billing_limits_overspend_protection'))
                     ->schema([
                         Select::make('billing_mode')
-                            ->label('Billing mode')
-                            ->options(self::BILLING_MODES)
+                            ->label(__('controllm::controllm.ui.billing_mode'))
+                            ->options(OptionLabels::translate(self::BILLING_MODES))
                             ->default('metered_api')
                             ->live()
                             ->required(),
                         Select::make('billing_tier')
-                            ->label('Billing tier')
-                            ->options(self::ALLOWED_BILLING_TIERS)
+                            ->label(__('controllm::controllm.ui.billing_tier'))
+                            ->options(OptionLabels::translate(self::ALLOWED_BILLING_TIERS))
                             ->default('paid_standard')
                             ->required()
                             ->rules([
                                 static fn (Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
                                     if ($value === LlmAccount::BANNED_BILLING_TIER) {
-                                        $fail('Commercial Free Tier (free_noncommercial) is strictly forbidden.');
+                                        $fail(__('controllm::controllm.ui.free_tier_forbidden'));
 
                                         return;
                                     }
@@ -136,17 +137,17 @@ final class LlmAccountForm
                                     }
                                     $mode = $get('billing_mode');
                                     if (! is_string($mode) || ! LlmAccount::isVerifiedTierForMode($mode, $value)) {
-                                        $fail("Billing tier '{$value}' is incompatible with billing mode '".(is_string($mode) ? $mode : '')."'.");
+                                        $fail(__('controllm::controllm.ui.bad_tier', ['tier' => $value, 'mode' => is_string($mode) ? $mode : '']));
                                     }
                                 },
                             ]),
                         Select::make('status')
-                            ->label('Status')
-                            ->options(self::STATUSES)
+                            ->label(__('controllm::controllm.ui.status'))
+                            ->options(OptionLabels::translate(self::STATUSES))
                             ->default('active')
                             ->required(),
                         TextInput::make('max_concurrency')
-                            ->label('Max concurrency')
+                            ->label(__('controllm::controllm.ui.max_concurrency'))
                             ->numeric()
                             ->integer()
                             ->minValue(1)
@@ -154,7 +155,7 @@ final class LlmAccountForm
                             ->default(4)
                             ->required(),
                         TextInput::make('daily_budget_micros')
-                            ->label('Daily budget (microUSD)')
+                            ->label(__('controllm::controllm.ui.daily_budget_microusd'))
                             ->numeric()
                             ->integer()
                             ->minValue(1)
@@ -162,7 +163,7 @@ final class LlmAccountForm
                             ->visible(static fn (Get $get): bool => $get('billing_mode') !== 'subscription_quota')
                             ->dehydrated(static fn (Get $get): bool => $get('billing_mode') !== 'subscription_quota'),
                         TextInput::make('ten_min_spend_guard_micros')
-                            ->label('10-minute spend guard (microUSD)')
+                            ->label(__('controllm::controllm.ui.10_minute_spend_guard_microusd'))
                             ->numeric()
                             ->integer()
                             ->minValue(1)
@@ -170,11 +171,11 @@ final class LlmAccountForm
                             ->visible(static fn (Get $get): bool => $get('billing_mode') !== 'subscription_quota')
                             ->dehydrated(static fn (Get $get): bool => $get('billing_mode') !== 'subscription_quota'),
                         Toggle::make('locally_enabled')
-                            ->label('Locally enabled')
+                            ->label(__('controllm::controllm.ui.locally_enabled'))
                             ->default(true)
                             ->required(),
                         Toggle::make('is_available_remote')
-                            ->label('Available remotely')
+                            ->label(__('controllm::controllm.ui.available_remotely'))
                             ->default(true)
                             ->required(),
                     ])

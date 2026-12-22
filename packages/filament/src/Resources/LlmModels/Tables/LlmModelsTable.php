@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Filament\Resources\LlmModels\Tables;
 
 use Carbon\CarbonImmutable;
-use ControLlm\Domain\Enums\ComplexityTier;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Filament\Resources\LlmModels\Schemas\LlmModelForm;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
 use Filament\Actions\EditAction;
@@ -25,19 +25,19 @@ final class LlmModelsTable
             ->defaultSort('sort_order')
             ->columns([
                 TextColumn::make('model_key')
-                    ->label('Model key')
+                    ->label(__('controllm::controllm.ui.model_key'))
                     ->searchable()
                     ->sortable()
                     ->copyable()
                     ->description(static fn (LlmModel $record): string => $record->display_name),
                 TextColumn::make('vendor')
-                    ->label('Vendor')
-                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmModelForm::VENDORS[$state] ?? $state))
+                    ->label(__('controllm::controllm.ui.vendor'))
+                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state, LlmModelForm::VENDORS[$state] ?? $state)))
                     ->badge()
                     ->sortable(),
                 TextColumn::make('complexity_tier')
-                    ->label('Complexity tier')
-                    ->formatStateUsing(static fn (string $state): string => ComplexityTier::tryFrom($state)?->label() ?? $state)
+                    ->label(__('controllm::controllm.ui.complexity_tier'))
+                    ->formatStateUsing(static fn (string $state): string => OptionLabels::label($state))
                     ->badge()
                     ->color(static fn (?string $state): string => match ($state) {
                         'triage' => 'gray',
@@ -48,29 +48,29 @@ final class LlmModelsTable
                     })
                     ->sortable(),
                 TextColumn::make('context_window_tokens')
-                    ->label('Context')
+                    ->label(__('controllm::controllm.ui.context'))
                     ->numeric()
                     ->sortable()
                     ->visibleFrom('md'),
                 TextColumn::make('max_output_tokens')
-                    ->label('Max output')
+                    ->label(__('controllm::controllm.ui.max_output'))
                     ->numeric()
                     ->sortable()
                     ->visibleFrom('lg'),
                 TextColumn::make('allowed_efforts')
-                    ->label('Allowed efforts')
-                    ->formatStateUsing(static fn (string $state): string => LlmModelForm::EFFORTS[$state] ?? $state)
+                    ->label(__('controllm::controllm.ui.allowed_efforts'))
+                    ->formatStateUsing(static fn (string $state): string => OptionLabels::label($state, LlmModelForm::EFFORTS[$state] ?? $state))
                     ->badge()
                     ->visibleFrom('md'),
                 TextColumn::make('pricing_summary')
-                    ->label('Pricing ($/1M in · out)')
+                    ->label(__('controllm::controllm.ui.pricing_1m_in_out'))
                     ->state(static fn (LlmModel $record): string => sprintf(
                         '$%s · $%s',
                         bcdiv((string) $record->inputPer1mMicros(), '1000000', 2),
                         bcdiv((string) $record->outputPer1mMicros(), '1000000', 2),
                     )),
                 TextColumn::make('eol_date')
-                    ->label('EOL')
+                    ->label(__('controllm::controllm.ui.eol'))
                     ->date('Y-m-d')
                     ->placeholder('—')
                     ->badge()
@@ -89,24 +89,24 @@ final class LlmModelsTable
                     })
                     ->sortable(),
                 IconColumn::make('is_active')
-                    ->label('Active')
+                    ->label(__('controllm::controllm.ui.active'))
                     ->boolean()
                     ->sortable(),
                 TextColumn::make('sort_order')
-                    ->label('Sort order')
+                    ->label(__('controllm::controllm.ui.sort_order'))
                     ->numeric()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('vendor')
-                    ->label('Vendor')
-                    ->options(LlmModelForm::VENDORS),
+                    ->label(__('controllm::controllm.ui.vendor'))
+                    ->options(OptionLabels::translate(LlmModelForm::VENDORS)),
                 SelectFilter::make('complexity_tier')
-                    ->label('Complexity tier')
-                    ->options(LlmModelForm::COMPLEXITY_TIERS),
+                    ->label(__('controllm::controllm.ui.complexity_tier'))
+                    ->options(OptionLabels::translate(LlmModelForm::COMPLEXITY_TIERS)),
                 TernaryFilter::make('is_active')
-                    ->label('Active'),
+                    ->label(__('controllm::controllm.ui.active')),
             ])
             ->recordActions([
                 EditAction::make(),

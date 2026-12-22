@@ -19,25 +19,25 @@ final class PromptInfolist
     {
         return $schema
             ->components([
-                Section::make('Prompt Settings')
+                Section::make(__('controllm::controllm.ui.prompt_settings'))
                     ->schema([
-                        TextEntry::make('scope_key')->label('Scope'),
-                        TextEntry::make('key')->label('Key'),
-                        TextEntry::make('step')->label('Step'),
-                        TextEntry::make('version')->label('Version'),
-                        TextEntry::make('priority')->label('Priority'),
-                        TextEntry::make('is_active')->label('Active')->badge(),
-                        TextEntry::make('is_protected')->label('Canonical')->badge(),
+                        TextEntry::make('scope_key')->label(__('controllm::controllm.ui.scope')),
+                        TextEntry::make('key')->label(__('controllm::controllm.ui.key')),
+                        TextEntry::make('step')->label(__('controllm::controllm.ui.step')),
+                        TextEntry::make('version')->label(__('controllm::controllm.ui.version')),
+                        TextEntry::make('priority')->label(__('controllm::controllm.ui.priority')),
+                        TextEntry::make('is_active')->label(__('controllm::controllm.ui.active'))->badge(),
+                        TextEntry::make('is_protected')->label(__('controllm::controllm.ui.canonical'))->badge(),
                     ])
                     ->columns(3),
-                Section::make('Prompt Content')
+                Section::make(__('controllm::controllm.ui.prompt_content'))
                     ->schema([
                         TextEntry::make('content')
-                            ->label('Content')
+                            ->label(__('controllm::controllm.ui.content'))
                             ->extraAttributes(['class' => 'whitespace-pre-wrap font-mono'])
                             ->columnSpanFull(),
                     ]),
-                Section::make('Version History')
+                Section::make(__('controllm::controllm.ui.version_history'))
                     ->collapsible()
                     ->collapsed()
                     ->schema([
@@ -53,12 +53,12 @@ final class PromptInfolist
                             })
                             ->schema([
                                 TextEntry::make('version')
-                                    ->label('Version')
+                                    ->label(__('controllm::controllm.ui.version'))
                                     ->url(static fn (Prompt $record): string => PromptResource::getUrl('view', ['record' => $record])),
-                                TextEntry::make('step')->label('Step'),
-                                TextEntry::make('priority')->label('Priority'),
-                                TextEntry::make('is_active')->label('Active')->badge(),
-                                TextEntry::make('is_protected')->label('Canonical')->badge(),
+                                TextEntry::make('step')->label(__('controllm::controllm.ui.step')),
+                                TextEntry::make('priority')->label(__('controllm::controllm.ui.priority')),
+                                TextEntry::make('is_active')->label(__('controllm::controllm.ui.active'))->badge(),
+                                TextEntry::make('is_protected')->label(__('controllm::controllm.ui.canonical'))->badge(),
                             ])
                             ->columns(5),
                     ]),

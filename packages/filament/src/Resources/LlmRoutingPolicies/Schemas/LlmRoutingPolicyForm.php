@@ -9,6 +9,7 @@ use ControLlm\Database\SchemaTables;
 use ControLlm\Domain\Enums\ComplexityTier;
 use ControLlm\Domain\Enums\OperationPurpose;
 use ControLlm\Filament\ControLlmPlugin;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Filament\Resources\LlmModels\Schemas\LlmModelForm;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
@@ -53,7 +54,7 @@ final class LlmRoutingPolicyForm
     {
         $options = [];
         foreach (ComplexityTier::cases() as $tier) {
-            $options[$tier->value] = $tier->label();
+            $options[$tier->value] = OptionLabels::label($tier->value);
         }
 
         return $options;
@@ -74,25 +75,25 @@ final class LlmRoutingPolicyForm
     {
         return $schema
             ->components([
-                Section::make('Scope & Priority')
+                Section::make(__('controllm::controllm.ui.scope_priority'))
                     ->schema([
                         Select::make('scope_key')
-                            ->label('Scope')
+                            ->label(__('controllm::controllm.ui.scope'))
                             ->options(static fn (): array => ControLlmPlugin::get()->getPromptScopePresentation()->scopeOptions())
                             ->default('any')
                             ->required(),
                         TextInput::make('purpose')
-                            ->label('Purpose')
+                            ->label(__('controllm::controllm.ui.purpose'))
                             ->datalist(array_keys(self::purposeOptions()))
                             ->required()
                             ->maxLength(64),
                         Select::make('complexity_tier')
-                            ->label('Complexity tier')
+                            ->label(__('controllm::controllm.ui.complexity_tier'))
                             ->options(self::complexityTierOptions())
                             ->default(ComplexityTier::Any->value)
                             ->required(),
                         TextInput::make('priority')
-                            ->label('Priority (lower = higher)')
+                            ->label(__('controllm::controllm.ui.priority_lower_higher'))
                             ->numeric()
                             ->integer()
                             ->default(0)
@@ -112,16 +113,16 @@ final class LlmRoutingPolicyForm
                                     ->ignore($record?->id),
                             ]),
                         Toggle::make('is_active')
-                            ->label('Active')
+                            ->label(__('controllm::controllm.ui.active'))
                             ->default(true)
                             ->required(),
                     ])
                     ->columns(2),
 
-                Section::make('Model, Channel & Execution Mode')
+                Section::make(__('controllm::controllm.ui.model_channel_execution_mode'))
                     ->schema([
                         Select::make('model_id')
-                            ->label('LLM Model')
+                            ->label(__('controllm::controllm.ui.llm_model'))
                             ->options(static function (?LlmRoutingPolicy $record): array {
                                 $query = LlmModel::query()
                                     ->where('is_active', true);
@@ -144,13 +145,13 @@ final class LlmRoutingPolicyForm
                             ->live()
                             ->required(),
                         TextInput::make('preferred_execution_via')
-                            ->label('Preferred channel')
+                            ->label(__('controllm::controllm.ui.preferred_channel'))
                             ->datalist(array_keys(self::EXECUTION_VIA))
-                            ->placeholder('Any available channel')
+                            ->placeholder(__('controllm::controllm.ui.any_available_channel'))
                             ->maxLength(64)
                             ->nullable(),
                         Select::make('pinned_account_id')
-                            ->label('Pinned account (optional)')
+                            ->label(__('controllm::controllm.ui.pinned_account_optional'))
                             ->options(static function (): array {
                                 $query = LlmAccount::query();
                                 $query->getQuery()->orderBy('label');
@@ -158,39 +159,39 @@ final class LlmRoutingPolicyForm
                                 return $query->pluck('label', 'id')->all();
                             })
                             ->searchable()
-                            ->placeholder('Auto-select by quota and balance')
+                            ->placeholder(__('controllm::controllm.ui.auto_select_by_quota_and_balance'))
                             ->nullable(),
                         Select::make('input_mode')
-                            ->label('Input mode')
-                            ->options(self::INPUT_MODES)
+                            ->label(__('controllm::controllm.ui.input_mode'))
+                            ->options(OptionLabels::translate(self::INPUT_MODES))
                             ->default('windowed_structured')
                             ->required(),
                         Select::make('service_tier')
-                            ->label('Service tier')
-                            ->options(self::SERVICE_TIERS)
+                            ->label(__('controllm::controllm.ui.service_tier'))
+                            ->options(OptionLabels::translate(self::SERVICE_TIERS))
                             ->default('standard')
                             ->required(),
                         Select::make('effort')
-                            ->label('Reasoning effort')
+                            ->label(__('controllm::controllm.ui.reasoning_effort'))
                             ->options(static function (Get $get): array {
                                 $modelId = $get('model_id');
                                 if (! is_numeric($modelId)) {
-                                    return LlmModelForm::EFFORTS;
+                                    return OptionLabels::translate(LlmModelForm::EFFORTS);
                                 }
 
                                 $model = LlmModel::query()->find((int) $modelId);
                                 if ($model === null || $model->allowed_efforts === []) {
-                                    return LlmModelForm::EFFORTS;
+                                    return OptionLabels::translate(LlmModelForm::EFFORTS);
                                 }
 
                                 $options = [];
                                 foreach ($model->allowed_efforts as $allowed) {
-                                    $options[$allowed] = LlmModelForm::EFFORTS[$allowed] ?? $allowed;
+                                    $options[$allowed] = OptionLabels::label($allowed, LlmModelForm::EFFORTS[$allowed] ?? $allowed);
                                 }
 
                                 return $options;
                             })
-                            ->placeholder('Model default')
+                            ->placeholder(__('controllm::controllm.ui.model_default'))
                             ->nullable()
                             ->rules([
                                 static fn (Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
@@ -211,23 +212,23 @@ final class LlmRoutingPolicyForm
                                     $effort = (string) $value;
                                     if (! in_array($effort, $model->allowed_efforts, true)) {
                                         $allowed = implode(', ', $model->allowed_efforts);
-                                        $fail("Effort '{$effort}' is not supported by {$model->model_key} (allowed: {$allowed}).");
+                                        $fail(__('controllm::controllm.ui.bad_effort', ['model' => $model->model_key, 'effort' => $effort, 'allowed' => $allowed]));
                                     }
                                 },
                             ]),
                     ])
                     ->columns(2),
 
-                Section::make('Page, Cost & Vision Constraints')
+                Section::make(__('controllm::controllm.ui.page_cost_vision_constraints'))
                     ->schema([
                         TextInput::make('criteria.min_pages')
-                            ->label('Min pages')
+                            ->label(__('controllm::controllm.ui.min_pages'))
                             ->numeric()
                             ->integer()
                             ->minValue(1)
                             ->nullable(),
                         TextInput::make('criteria.max_pages')
-                            ->label('Max pages')
+                            ->label(__('controllm::controllm.ui.max_pages'))
                             ->numeric()
                             ->integer()
                             ->minValue(1)
@@ -236,24 +237,24 @@ final class LlmRoutingPolicyForm
                                 static fn (Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
                                     $minPages = $get('criteria.min_pages');
                                     if (is_numeric($minPages) && is_numeric($value) && (int) $value < (int) $minPages) {
-                                        $fail('Max pages must be greater than or equal to min pages.');
+                                        $fail(__('controllm::controllm.ui.invalid_page_range'));
                                     }
                                 },
                             ]),
                         TextInput::make('max_output_tokens')
-                            ->label('Max output tokens')
+                            ->label(__('controllm::controllm.ui.max_output_tokens'))
                             ->numeric()
                             ->integer()
                             ->minValue(1)
                             ->nullable(),
                         TextInput::make('max_cost_usd_micros')
-                            ->label('Max cost per call (microUSD)')
+                            ->label(__('controllm::controllm.ui.max_cost_per_call_microusd'))
                             ->numeric()
                             ->integer()
                             ->minValue(1)
                             ->nullable(),
                         Toggle::make('criteria.requires_raw_pdf_vision')
-                            ->label('Requires Native PDF Vision')
+                            ->label(__('controllm::controllm.ui.requires_native_pdf_vision'))
                             ->default(false)
                             ->required(),
                     ])

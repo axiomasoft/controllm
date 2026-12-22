@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ControLlm\Filament\Resources\LlmAccounts\Actions;
 
 use ControLlm\Application\Actions\ActivateLlmAccountAction;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Filament\Resources\LlmAccounts\LlmAccountResource;
 use ControLlm\Infrastructure\Eloquent\LlmAccount;
 use Filament\Actions\Action;
@@ -22,25 +23,25 @@ final class ActivateLlmAccountUiAction
     public static function make(): Action
     {
         return Action::make('activate_account')
-            ->label('Activate')
+            ->label(__('controllm::controllm.ui.activate'))
             ->icon(Heroicon::OutlinedPlay)
             ->color('success')
-            ->modalHeading('Activate LLM Account')
-            ->modalDescription('Clears balance_exhausted / spend_limit_exceeded / cooldown holds and re-enables the account.')
-            ->modalSubmitActionLabel('Activate')
+            ->modalHeading(__('controllm::controllm.ui.activate_llm_account'))
+            ->modalDescription(__('controllm::controllm.ui.resume_help'))
+            ->modalSubmitActionLabel(__('controllm::controllm.ui.activate'))
             ->visible(static fn (?LlmAccount $record): bool => $record instanceof LlmAccount
                 && LlmAccountResource::canEdit($record)
                 && ($record->status !== 'active' || ! $record->locally_enabled))
             ->authorize(static fn (?LlmAccount $record): bool => $record instanceof LlmAccount && LlmAccountResource::canEdit($record))
             ->schema([
                 Textarea::make('reason')
-                    ->label('Activation reason')
-                    ->default('Balance topped up')
+                    ->label(__('controllm::controllm.ui.activation_reason'))
+                    ->default(__('controllm::controllm.ui.balance_topped_up'))
                     ->required()
                     ->maxLength(500)
                     ->rows(2),
                 Checkbox::make('resume_paused_analysis')
-                    ->label('Resume paused host scopes')
+                    ->label(__('controllm::controllm.ui.resume_paused_host_scopes'))
                     ->default(true),
             ])
             ->action(static function (LlmAccount $record, array $data): void {
@@ -49,7 +50,7 @@ final class ActivateLlmAccountUiAction
                 $actor = is_scalar($identifier) ? 'user:'.(string) $identifier : 'operator';
                 $actorId = is_int($identifier) ? $identifier : null;
 
-                $reason = is_scalar($data['reason'] ?? null) ? trim((string) $data['reason']) : 'Balance topped up';
+                $reason = is_scalar($data['reason'] ?? null) ? trim((string) $data['reason']) : __('controllm::controllm.ui.balance_topped_up');
                 $resume = (bool) ($data['resume_paused_analysis'] ?? false);
 
                 $updated = app(ActivateLlmAccountAction::class)->execute(
@@ -62,8 +63,8 @@ final class ActivateLlmAccountUiAction
 
                 Notification::make()
                     ->success()
-                    ->title('Account activated')
-                    ->body("Account '{$updated->label}' transitioned to status {$updated->status}.")
+                    ->title(__('controllm::controllm.ui.account_activated'))
+                    ->body(__('controllm::controllm.ui.activated', ['account' => $updated->label, 'status' => OptionLabels::label($updated->status)]))
                     ->send();
             });
     }

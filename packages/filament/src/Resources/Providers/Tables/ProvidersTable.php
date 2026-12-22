@@ -21,18 +21,18 @@ final class ProvidersTable
         return $table
             ->columns([
                 TextColumn::make('code')
-                    ->label('Code')
+                    ->label(__('controllm::controllm.ui.code'))
                     ->searchable()
                     ->copyable(),
                 TextColumn::make('driver')
-                    ->label('Driver')
+                    ->label(__('controllm::controllm.ui.driver'))
                     ->searchable(),
                 TextColumn::make('base_url')
-                    ->label('Base URL')
+                    ->label(__('controllm::controllm.ui.base_url'))
                     ->wrap()
                     ->toggleable(),
                 IconColumn::make('is_active')
-                    ->label('Active')
+                    ->label(__('controllm::controllm.ui.active'))
                     ->boolean(),
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -44,7 +44,7 @@ final class ProvidersTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                TernaryFilter::make('is_active')->label('Active'),
+                TernaryFilter::make('is_active')->label(__('controllm::controllm.ui.active')),
             ])
             ->recordActions([
                 EditAction::make(),

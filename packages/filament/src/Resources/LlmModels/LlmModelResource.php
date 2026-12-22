@@ -38,6 +38,18 @@ final class LlmModelResource extends Resource
     protected static ?string $recordTitleAttribute = 'display_name';
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return __('controllm::controllm.ui.resource_llm_model');
+    }
+
+    #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return __('controllm::controllm.navigation.models');
+    }
+
+    #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
     {
         return ControLlmPlugin::get()->getNavigationGroup();

@@ -19,7 +19,11 @@ final class QuotaSnapshotsRelationManager extends RelationManager
 {
     protected static string $relationship = 'quotaSnapshots';
 
-    protected static ?string $title = 'Quota Snapshots (5h / 7d)';
+    #[Override]
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return __('controllm::controllm.ui.quotas');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
@@ -61,10 +65,10 @@ final class QuotaSnapshotsRelationManager extends RelationManager
             })
             ->columns([
                 TextColumn::make('quota_group')
-                    ->label('Quota group')
+                    ->label(__('controllm::controllm.ui.quota_group'))
                     ->badge(),
                 TextColumn::make('window_5h_state')
-                    ->label('5h window')
+                    ->label(__('controllm::controllm.ui.5h_window'))
                     ->formatStateUsing(static function (?string $state, LlmAccountQuotaSnapshot $record): string {
                         if ($record->window_5h_used_fraction !== null) {
                             return sprintf('%.1f%% (%s)', $record->window_5h_used_fraction * 100, $state ?? 'unknown');
@@ -79,11 +83,11 @@ final class QuotaSnapshotsRelationManager extends RelationManager
                         default => 'success',
                     }),
                 TextColumn::make('window_5h_resets_at')
-                    ->label('5h reset')
+                    ->label(__('controllm::controllm.ui.5h_reset'))
                     ->dateTime()
                     ->placeholder('—'),
                 TextColumn::make('window_7d_state')
-                    ->label('7d window')
+                    ->label(__('controllm::controllm.ui.7d_window'))
                     ->formatStateUsing(static function (?string $state, LlmAccountQuotaSnapshot $record): string {
                         if ($record->window_7d_used_fraction !== null) {
                             return sprintf('%.1f%% (%s)', $record->window_7d_used_fraction * 100, $state ?? 'unknown');
@@ -98,11 +102,11 @@ final class QuotaSnapshotsRelationManager extends RelationManager
                         default => 'success',
                     }),
                 TextColumn::make('window_7d_resets_at')
-                    ->label('7d reset')
+                    ->label(__('controllm::controllm.ui.7d_reset'))
                     ->dateTime()
                     ->placeholder('—'),
                 TextColumn::make('daily_budget_summary')
-                    ->label('Daily budget')
+                    ->label(__('controllm::controllm.ui.daily_budget'))
                     ->state(static function (LlmAccountQuotaSnapshot $record): string {
                         if ($record->account->billing_mode === 'subscription_quota') {
                             return '— (подписка)';
@@ -119,12 +123,12 @@ final class QuotaSnapshotsRelationManager extends RelationManager
                     })
                     ->visibleFrom('md'),
                 TextColumn::make('probed_at')
-                    ->label('Probed')
+                    ->label(__('controllm::controllm.ui.probed'))
                     ->dateTime()
                     ->placeholder('—')
                     ->visibleFrom('md'),
                 TextColumn::make('synced_at')
-                    ->label('Synced')
+                    ->label(__('controllm::controllm.ui.synced'))
                     ->dateTime(),
             ]);
     }

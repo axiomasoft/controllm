@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ControLlm\Filament\Resources\LlmRoutingPolicies\Tables;
 
-use ControLlm\Domain\Enums\ComplexityTier;
 use ControLlm\Filament\ControLlmPlugin;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Filament\Resources\LlmModels\Schemas\LlmModelForm;
 use ControLlm\Filament\Resources\LlmRoutingPolicies\LlmRoutingPolicyResource;
 use ControLlm\Filament\Resources\LlmRoutingPolicies\Schemas\LlmRoutingPolicyForm;
@@ -33,16 +33,16 @@ final class LlmRoutingPoliciesTable
             ->defaultSort('priority')
             ->columns([
                 TextColumn::make('scope_key')
-                    ->label('Scope')
+                    ->label(__('controllm::controllm.ui.scope'))
                     ->badge()
                     ->sortable(),
                 TextColumn::make('purpose')
-                    ->label('Purpose')
+                    ->label(__('controllm::controllm.ui.purpose'))
                     ->badge()
                     ->sortable(),
                 TextColumn::make('complexity_tier')
-                    ->label('Complexity tier')
-                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (ComplexityTier::tryFrom($state)?->label() ?? $state))
+                    ->label(__('controllm::controllm.ui.complexity_tier'))
+                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state)))
                     ->badge()
                     ->color(static fn (?string $state): string => match ($state) {
                         'triage' => 'gray',
@@ -53,62 +53,62 @@ final class LlmRoutingPoliciesTable
                     })
                     ->sortable(),
                 TextColumn::make('priority')
-                    ->label('Priority')
+                    ->label(__('controllm::controllm.ui.priority'))
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('model.model_key')
-                    ->label('Model')
+                    ->label(__('controllm::controllm.ui.model'))
                     ->searchable()
                     ->description(static fn (LlmRoutingPolicy $record): string => $record->model->display_name),
                 TextColumn::make('preferred_execution_via')
-                    ->label('Channel')
-                    ->formatStateUsing(static fn (?string $state): string => $state === null ? 'Any' : (LlmRoutingPolicyForm::EXECUTION_VIA[$state] ?? $state))
+                    ->label(__('controllm::controllm.ui.channel'))
+                    ->formatStateUsing(static fn (?string $state): string => $state === null ? __('controllm::controllm.ui.any') : (OptionLabels::label($state, LlmRoutingPolicyForm::EXECUTION_VIA[$state] ?? $state)))
                     ->badge()
                     ->visibleFrom('md'),
                 TextColumn::make('input_mode')
-                    ->label('Input mode')
-                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (LlmRoutingPolicyForm::INPUT_MODES[$state] ?? $state))
+                    ->label(__('controllm::controllm.ui.input_mode'))
+                    ->formatStateUsing(static fn (?string $state): string => $state === null ? '—' : (OptionLabels::label($state, LlmRoutingPolicyForm::INPUT_MODES[$state] ?? $state)))
                     ->visibleFrom('lg'),
                 TextColumn::make('effort')
-                    ->label('Effort')
-                    ->formatStateUsing(static fn (string $state): string => LlmModelForm::EFFORTS[$state] ?? $state)
-                    ->placeholder('Default')
+                    ->label(__('controllm::controllm.ui.effort'))
+                    ->formatStateUsing(static fn (string $state): string => OptionLabels::label($state, LlmModelForm::EFFORTS[$state] ?? $state))
+                    ->placeholder(__('controllm::controllm.ui.default'))
                     ->badge()
                     ->visibleFrom('md'),
                 TextColumn::make('pages_range')
-                    ->label('Pages')
+                    ->label(__('controllm::controllm.ui.pages'))
                     ->state(static function (LlmRoutingPolicy $record): string {
                         $min = $record->minPages();
                         $max = $record->maxPages();
                         if ($min === null && $max === null) {
-                            return 'Any';
+                            return __('controllm::controllm.ui.any');
                         }
 
                         return sprintf('%s–%s', $min ?? 1, $max ?? '∞');
                     })
                     ->visibleFrom('lg'),
                 TextColumn::make('max_cost_usd_micros')
-                    ->label('Cost limit ($)')
+                    ->label(__('controllm::controllm.ui.cost_limit'))
                     ->formatStateUsing(static fn (mixed $state): string => is_numeric($state)
                         ? '$'.bcdiv((string) $state, '1000000', 2)
                         : '—')
                     ->visibleFrom('xl'),
                 TextColumn::make('pinnedAccount.label')
-                    ->label('Account')
-                    ->placeholder('Auto')
+                    ->label(__('controllm::controllm.ui.account'))
+                    ->placeholder(__('controllm::controllm.ui.auto'))
                     ->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('criteria.requires_raw_pdf_vision')
-                    ->label('PDF Vision')
+                    ->label(__('controllm::controllm.ui.pdf_vision'))
                     ->boolean()
                     ->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('is_active')
-                    ->label('Active')
+                    ->label(__('controllm::controllm.ui.active'))
                     ->boolean()
                     ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('scope_key')
-                    ->label('Scope')
+                    ->label(__('controllm::controllm.ui.scope'))
                     ->options(static function (): array {
                         $query = LlmRoutingPolicy::query();
                         $query->getQuery()->distinct()->orderBy('scope_key');
@@ -116,7 +116,7 @@ final class LlmRoutingPoliciesTable
                         return $query->pluck('scope_key', 'scope_key')->all();
                     }),
                 SelectFilter::make('purpose')
-                    ->label('Purpose')
+                    ->label(__('controllm::controllm.ui.purpose'))
                     ->options(static function (): array {
                         $query = LlmRoutingPolicy::query();
                         $query->getQuery()->distinct()->orderBy('purpose');
@@ -124,10 +124,10 @@ final class LlmRoutingPoliciesTable
                         return $query->pluck('purpose', 'purpose')->all();
                     }),
                 SelectFilter::make('complexity_tier')
-                    ->label('Complexity tier')
+                    ->label(__('controllm::controllm.ui.complexity_tier'))
                     ->options(LlmRoutingPolicyForm::complexityTierOptions()),
                 SelectFilter::make('model_id')
-                    ->label('Model')
+                    ->label(__('controllm::controllm.ui.model'))
                     ->options(static function (): array {
                         $query = LlmModel::query();
                         $query->getQuery()->orderBy('sort_order')->orderBy('model_key');
@@ -135,7 +135,7 @@ final class LlmRoutingPoliciesTable
                         return $query->pluck('model_key', 'id')->all();
                     }),
                 TernaryFilter::make('is_active')
-                    ->label('Active'),
+                    ->label(__('controllm::controllm.ui.active')),
             ])
             ->recordActions([
                 ...$extraActions,

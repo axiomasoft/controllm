@@ -28,32 +28,32 @@ final class PromptsTable
         return $table
             ->columns([
                 TextColumn::make('scope_key')
-                    ->label('Scope')
+                    ->label(__('controllm::controllm.ui.scope'))
                     ->sortable()
                     ->wrapHeader(),
                 TextColumn::make('key')
-                    ->label('Key')
+                    ->label(__('controllm::controllm.ui.key'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('step')
-                    ->label('Step')
+                    ->label(__('controllm::controllm.ui.step'))
                     ->searchable()
                     ->sortable()
                     ->visibleFrom('md'),
                 TextColumn::make('version')
-                    ->label('Version')
+                    ->label(__('controllm::controllm.ui.version'))
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('priority')
-                    ->label('Priority')
+                    ->label(__('controllm::controllm.ui.priority'))
                     ->numeric()
                     ->sortable()
                     ->visibleFrom('md'),
                 IconColumn::make('is_active')
-                    ->label('Active')
+                    ->label(__('controllm::controllm.ui.active'))
                     ->boolean(),
                 IconColumn::make('is_protected')
-                    ->label('Protected')
+                    ->label(__('controllm::controllm.ui.protected'))
                     ->boolean(),
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -66,7 +66,7 @@ final class PromptsTable
             ])
             ->filters([
                 SelectFilter::make('scope_key')
-                    ->label('Scope')
+                    ->label(__('controllm::controllm.ui.scope'))
                     ->options(static function (): array {
                         $query = Prompt::query();
                         $query->getQuery()->distinct()->orderBy('scope_key');
@@ -75,7 +75,7 @@ final class PromptsTable
                     })
                     ->searchable(),
                 SelectFilter::make('key')
-                    ->label('Key')
+                    ->label(__('controllm::controllm.ui.key'))
                     ->options(static function (): array {
                         $query = Prompt::query();
                         $query->getQuery()->distinct()->orderBy('key');
@@ -84,7 +84,7 @@ final class PromptsTable
                     })
                     ->searchable(),
                 SelectFilter::make('step')
-                    ->label('Step')
+                    ->label(__('controllm::controllm.ui.step'))
                     ->options(static function (): array {
                         $query = Prompt::query();
                         $query->getQuery()->distinct()->orderBy('step');
@@ -93,9 +93,9 @@ final class PromptsTable
                     })
                     ->searchable(),
                 TernaryFilter::make('is_active')
-                    ->label('Active'),
+                    ->label(__('controllm::controllm.ui.active')),
                 TernaryFilter::make('is_protected')
-                    ->label('Protected'),
+                    ->label(__('controllm::controllm.ui.protected')),
             ])
             ->recordActions([
                 ...$extraActions,

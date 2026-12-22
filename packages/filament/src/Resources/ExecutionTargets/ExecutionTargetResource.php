@@ -6,6 +6,7 @@ namespace ControLlm\Filament\Resources\ExecutionTargets;
 
 use ControLlm\Filament\ControLlmPlugin;
 use ControLlm\Filament\Internal\ControLlmSurfaceGate;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Filament\Resources\ExecutionTargets\Pages\ListExecutionTargets;
 use ControLlm\Filament\Resources\LlmModels\Schemas\LlmModelForm;
 use ControLlm\Infrastructure\Eloquent\ExecutionTarget;
@@ -30,6 +31,12 @@ final class ExecutionTargetResource extends Resource
     protected static ?string $model = ExecutionTarget::class;
 
     protected static ?int $navigationSort = 40;
+
+    #[Override]
+    public static function getModelLabel(): string
+    {
+        return __('controllm::controllm.ui.resource_execution_target');
+    }
 
     #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
@@ -112,7 +119,7 @@ final class ExecutionTargetResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('allowed_efforts')
                     ->label(__('controllm::controllm.execution_targets.allowed_efforts'))
-                    ->formatStateUsing(static fn (string $state): string => LlmModelForm::EFFORTS[$state] ?? $state)
+                    ->formatStateUsing(static fn (string $state): string => OptionLabels::label($state, LlmModelForm::EFFORTS[$state] ?? $state))
                     ->badge()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('synced_at')

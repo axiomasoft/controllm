@@ -7,6 +7,7 @@ namespace ControLlm\Filament\Resources\LlmModels\Schemas;
 use Closure;
 use ControLlm\Domain\Dto\Requests\PricingSnapshot;
 use ControLlm\Domain\Enums\OperationPurpose;
+use ControLlm\Filament\Internal\OptionLabels;
 use ControLlm\Infrastructure\Eloquent\LlmModel;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -55,10 +56,10 @@ final class LlmModelForm
     {
         return $schema
             ->components([
-                Section::make('Model Identity & Limits')
+                Section::make(__('controllm::controllm.ui.model_identity_limits'))
                     ->schema([
                         TextInput::make('model_key')
-                            ->label('Model key')
+                            ->label(__('controllm::controllm.ui.model_key'))
                             ->required()
                             ->maxLength(128)
                             ->regex('/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/D')
@@ -70,48 +71,48 @@ final class LlmModelForm
                                     }
 
                                     if (LlmModel::isBannedModelKey(trim($value))) {
-                                        $fail("Model '{$value}' is banned by catalog policy.");
+                                        $fail(__('controllm::controllm.ui.blocked_model', ['model' => $value]));
                                     }
                                 },
                             ]),
                         TextInput::make('display_name')
-                            ->label('Display name')
+                            ->label(__('controllm::controllm.ui.display_name'))
                             ->required()
                             ->maxLength(128),
                         Select::make('vendor')
-                            ->label('Vendor')
-                            ->options(self::VENDORS)
+                            ->label(__('controllm::controllm.ui.vendor'))
+                            ->options(OptionLabels::translate(self::VENDORS))
                             ->required(),
                         Select::make('complexity_tier')
-                            ->label('Complexity tier')
-                            ->options(self::COMPLEXITY_TIERS)
+                            ->label(__('controllm::controllm.ui.complexity_tier'))
+                            ->options(OptionLabels::translate(self::COMPLEXITY_TIERS))
                             ->required(),
                         TextInput::make('context_window_tokens')
-                            ->label('Context window (tokens)')
+                            ->label(__('controllm::controllm.ui.context_window_tokens'))
                             ->numeric()
                             ->integer()
                             ->minValue(1024)
                             ->required(),
                         TextInput::make('long_context_threshold_tokens')
-                            ->label('Long context threshold (tokens)')
+                            ->label(__('controllm::controllm.ui.long_context_threshold_tokens'))
                             ->numeric()
                             ->integer()
                             ->minValue(1024)
                             ->nullable(),
                         TextInput::make('max_output_tokens')
-                            ->label('Max output tokens')
+                            ->label(__('controllm::controllm.ui.max_output_tokens'))
                             ->numeric()
                             ->integer()
                             ->minValue(256)
                             ->required(),
                         Select::make('allowed_efforts')
-                            ->label('Allowed reasoning efforts')
+                            ->label(__('controllm::controllm.ui.allowed_reasoning_efforts'))
                             ->multiple()
-                            ->options(self::EFFORTS)
+                            ->options(OptionLabels::translate(self::EFFORTS))
                             ->required(),
                         Select::make('default_effort')
-                            ->label('Default effort')
-                            ->options(self::EFFORTS)
+                            ->label(__('controllm::controllm.ui.default_effort'))
+                            ->options(OptionLabels::translate(self::EFFORTS))
                             ->nullable()
                             ->rules([
                                 static fn (Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
@@ -120,42 +121,42 @@ final class LlmModelForm
                                     }
                                     $allowed = $get('allowed_efforts');
                                     if (! is_array($allowed) || ! in_array($value, $allowed, true)) {
-                                        $fail('Default effort must be included in allowed_efforts.');
+                                        $fail(__('controllm::controllm.ui.invalid_default_effort'));
                                     }
                                 },
                             ]),
                         TextInput::make('sort_order')
-                            ->label('Sort order')
+                            ->label(__('controllm::controllm.ui.sort_order'))
                             ->numeric()
                             ->integer()
                             ->default(100)
                             ->required(),
                         Toggle::make('is_active')
-                            ->label('Active')
+                            ->label(__('controllm::controllm.ui.active'))
                             ->default(true)
                             ->required(),
                     ])
                     ->columns(2),
 
-                Section::make('Lifecycle (EOL)')
+                Section::make(__('controllm::controllm.ui.lifecycle_eol'))
                     ->schema([
                         DatePicker::make('knowledge_cutoff_date')
-                            ->label('Knowledge cutoff')
+                            ->label(__('controllm::controllm.ui.knowledge_cutoff'))
                             ->nullable(),
                         DatePicker::make('eol_date')
-                            ->label('EOL date')
+                            ->label(__('controllm::controllm.ui.eol_date'))
                             ->nullable(),
                         TextInput::make('successor_model_key')
-                            ->label('Successor model key')
+                            ->label(__('controllm::controllm.ui.successor_model_key'))
                             ->maxLength(128)
                             ->nullable(),
                     ])
                     ->columns(3),
 
-                Section::make('Pricing (microUSD per 1M tokens)')
+                Section::make(__('controllm::controllm.ui.pricing_microusd_per_1m_tokens'))
                     ->schema([
                         TextInput::make('pricing.schema_version')
-                            ->label('Pricing schema version')
+                            ->label(__('controllm::controllm.ui.pricing_schema_version'))
                             ->numeric()
                             ->integer()
                             ->in([2])
@@ -180,20 +181,20 @@ final class LlmModelForm
                                 },
                             ]),
                         TextInput::make('pricing.currency')
-                            ->label('Currency')
+                            ->label(__('controllm::controllm.ui.currency'))
                             ->default('USD')
                             ->maxLength(3)
                             ->regex('/^[A-Z]{3}$/D')
                             ->required(),
                         TextInput::make('pricing.input_per_1m')
-                            ->label('Input (microUSD / 1M)')
+                            ->label(__('controllm::controllm.ui.input_microusd_1m'))
                             ->numeric()
                             ->integer()
                             ->minValue(0)
                             ->maxValue(1_000_000_000_000)
                             ->required(),
                         TextInput::make('pricing.cached_input_per_1m')
-                            ->label('Cached input (microUSD / 1M)')
+                            ->label(__('controllm::controllm.ui.cached_input_microusd_1m'))
                             ->numeric()
                             ->integer()
                             ->minValue(0)
@@ -201,28 +202,28 @@ final class LlmModelForm
                             ->default(0)
                             ->required(),
                         TextInput::make('pricing.cache_write_30m_per_1m')
-                            ->label('Cache write 30m (microUSD / 1M)')
+                            ->label(__('controllm::controllm.ui.cache_write_30m_microusd_1m'))
                             ->numeric()
                             ->integer()
                             ->minValue(0)
                             ->maxValue(1_000_000_000_000)
                             ->default(0),
                         TextInput::make('pricing.cache_write_12h_per_1m')
-                            ->label('Cache write 12h (microUSD / 1M)')
+                            ->label(__('controllm::controllm.ui.cache_write_12h_microusd_1m'))
                             ->numeric()
                             ->integer()
                             ->minValue(0)
                             ->maxValue(1_000_000_000_000)
                             ->default(0),
                         TextInput::make('pricing.output_per_1m')
-                            ->label('Output (microUSD / 1M)')
+                            ->label(__('controllm::controllm.ui.output_microusd_1m'))
                             ->numeric()
                             ->integer()
                             ->minValue(0)
                             ->maxValue(1_000_000_000_000)
                             ->required(),
                         TextInput::make('pricing.thinking_per_1m')
-                            ->label('Thinking (microUSD / 1M)')
+                            ->label(__('controllm::controllm.ui.thinking_microusd_1m'))
                             ->numeric()
                             ->integer()
                             ->minValue(0)
@@ -230,41 +231,41 @@ final class LlmModelForm
                             ->default(0)
                             ->required(),
                         Toggle::make('pricing.thinking_included_in_output')
-                            ->label('Thinking included in output_tokens')
+                            ->label(__('controllm::controllm.ui.thinking_included_in_output_tokens'))
                             ->default(true),
                         TextInput::make('pricing.long_context_input_multiplier')
-                            ->label('Long context multiplier (input)')
+                            ->label(__('controllm::controllm.ui.long_context_multiplier_input'))
                             ->default('1.0')
                             ->rules([self::positiveMultiplierRule()])
                             ->required(),
                         TextInput::make('pricing.long_context_output_multiplier')
-                            ->label('Long context multiplier (output)')
+                            ->label(__('controllm::controllm.ui.long_context_multiplier_output'))
                             ->default('1.0')
                             ->rules([self::positiveMultiplierRule()])
                             ->required(),
                         TextInput::make('pricing.batch_multiplier')
-                            ->label('Batch multiplier')
+                            ->label(__('controllm::controllm.ui.batch_multiplier'))
                             ->default('0.5')
                             ->nullable()
                             ->rules([self::positiveMultiplierRule()]),
                         TextInput::make('pricing.flex_multiplier')
-                            ->label('Flex multiplier')
+                            ->label(__('controllm::controllm.ui.flex_multiplier'))
                             ->nullable()
                             ->rules([self::positiveMultiplierRule()]),
                         TextInput::make('pricing.bg_2h_multiplier')
-                            ->label('Bg 2h multiplier')
+                            ->label(__('controllm::controllm.ui.bg_2h_multiplier'))
                             ->nullable()
                             ->rules([self::positiveMultiplierRule()]),
                         TextInput::make('pricing.bg_8h_multiplier')
-                            ->label('Bg 8h multiplier')
+                            ->label(__('controllm::controllm.ui.bg_8h_multiplier'))
                             ->nullable()
                             ->rules([self::positiveMultiplierRule()]),
                         TextInput::make('pricing.priority_multiplier')
-                            ->label('Priority multiplier')
+                            ->label(__('controllm::controllm.ui.priority_multiplier'))
                             ->nullable()
                             ->rules([self::positiveMultiplierRule()]),
                         TextInput::make('pricing.cache_storage_per_1m_hour')
-                            ->label('Cache storage (microUSD / 1M·hour)')
+                            ->label(__('controllm::controllm.ui.cache_storage_microusd_1m_hour'))
                             ->numeric()
                             ->integer()
                             ->minValue(0)
@@ -273,39 +274,39 @@ final class LlmModelForm
                     ])
                     ->columns(3),
 
-                Section::make('Capabilities')
+                Section::make(__('controllm::controllm.ui.capabilities'))
                     ->schema([
                         Select::make('capabilities.wire_protocol')
-                            ->label('Wire protocol')
-                            ->options(self::WIRE_PROTOCOLS)
+                            ->label(__('controllm::controllm.ui.wire_protocol'))
+                            ->options(OptionLabels::translate(self::WIRE_PROTOCOLS))
                             ->default('responses')
                             ->required(),
                         Toggle::make('capabilities.native_json_schema')
-                            ->label('Native JSON Schema')
+                            ->label(__('controllm::controllm.ui.native_json_schema'))
                             ->default(true),
                         Toggle::make('capabilities.strict_json_schema')
-                            ->label('Strict JSON Schema')
+                            ->label(__('controllm::controllm.ui.strict_json_schema'))
                             ->default(true),
                         Toggle::make('capabilities.raw_pdf_vision')
-                            ->label('Native PDF Vision')
+                            ->label(__('controllm::controllm.ui.native_pdf_vision'))
                             ->default(true),
                         Toggle::make('capabilities.files_api')
-                            ->label('Files API')
+                            ->label(__('controllm::controllm.ui.files_api'))
                             ->default(true),
                         Toggle::make('capabilities.native_excel_input')
-                            ->label('Native Excel input')
+                            ->label(__('controllm::controllm.ui.native_excel_input'))
                             ->default(false),
                         Toggle::make('capabilities.explicit_context_cache')
-                            ->label('Explicit Context Cache')
+                            ->label(__('controllm::controllm.ui.explicit_context_cache'))
                             ->default(false),
                         Toggle::make('capabilities.implicit_context_cache')
-                            ->label('Implicit Context Cache')
+                            ->label(__('controllm::controllm.ui.implicit_context_cache'))
                             ->default(false),
                         Toggle::make('capabilities.prompt_cache_breakpoints')
-                            ->label('Prompt Cache Breakpoints')
+                            ->label(__('controllm::controllm.ui.prompt_cache_breakpoints'))
                             ->default(false),
                         Select::make('capabilities.prompt_cache_ttls')
-                            ->label('Prompt Cache TTLs')
+                            ->label(__('controllm::controllm.ui.prompt_cache_ttls'))
                             ->multiple()
                             ->options([
                                 '30m' => '30m',
@@ -313,19 +314,19 @@ final class LlmModelForm
                             ])
                             ->default([]),
                         Toggle::make('capabilities.supports_attachments')
-                            ->label('Supports attachments')
+                            ->label(__('controllm::controllm.ui.supports_attachments'))
                             ->default(true),
                         Toggle::make('capabilities.supports_batch_api')
-                            ->label('Batch API')
+                            ->label(__('controllm::controllm.ui.batch_api'))
                             ->default(true),
                         Toggle::make('capabilities.supports_flex_tier')
-                            ->label('Flex Tier')
+                            ->label(__('controllm::controllm.ui.flex_tier'))
                             ->default(false),
                         Toggle::make('capabilities.supports_background_mode')
-                            ->label('Background Mode')
+                            ->label(__('controllm::controllm.ui.background_mode'))
                             ->default(false),
                         Toggle::make('capabilities.supports_interactions_page_options')
-                            ->label('Interactions Page Options')
+                            ->label(__('controllm::controllm.ui.interactions_page_options'))
                             ->default(false),
                     ])
                     ->columns(3),
@@ -461,8 +462,8 @@ final class LlmModelForm
                     );
                 }
             }
-        } catch (Throwable $exception) {
-            return 'Model pricing failed PricingSnapshot validation: '.$exception->getMessage();
+        } catch (Throwable) {
+            return __('controllm::controllm.ui.bad_pricing');
         }
 
         return null;
@@ -481,7 +482,7 @@ final class LlmModelForm
                 || ! is_numeric($str)
                 || bccomp($str, '0', 6) <= 0
                 || bccomp($str, '100', 6) > 0) {
-                $fail('Pricing multiplier must be in (0, 100] with up to 6 decimal places.');
+                $fail(__('controllm::controllm.ui.invalid_multiplier'));
             }
         };
     }

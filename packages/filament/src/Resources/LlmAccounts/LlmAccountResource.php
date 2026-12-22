@@ -42,6 +42,18 @@ final class LlmAccountResource extends Resource
     protected static ?string $recordTitleAttribute = 'label';
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return __('controllm::controllm.ui.resource_llm_account');
+    }
+
+    #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return __('controllm::controllm.navigation.accounts');
+    }
+
+    #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
     {
         return ControLlmPlugin::get()->getNavigationGroup();

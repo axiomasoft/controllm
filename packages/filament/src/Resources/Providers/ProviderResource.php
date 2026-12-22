@@ -35,6 +35,18 @@ final class ProviderResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return __('controllm::controllm.ui.resource_provider');
+    }
+
+    #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return __('controllm::controllm.navigation.providers');
+    }
+
+    #[Override]
     public static function getNavigationGroup(): string|UnitEnum|null
     {
         return ControLlmPlugin::get()->getNavigationGroup();
