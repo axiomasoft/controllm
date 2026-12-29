@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Path repositories (composer.json): ../packman/packages/*, ../proxyma/packages/*, and ../tariffler/packages/*.
+  # Path repositories (composer.json): ../packman/packages/*, ../proxyma/packages/*, and ../tariffler/php/*.
   PACKMAN_REF: 909b7472e57af20eb65e85bbc7434a2c912655bb
   PROXYMA_REF: 6436f04bd931025fb207ee492ecee09c98496a7c
   TARIFFLER_REF: 439d24ba211f7d84a857c6d14b2e38ad99e3c03c

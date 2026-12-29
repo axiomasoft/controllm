@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5809359db3fcfad52096896779cf97f8",
+    "content-hash": "62e0de2ac3a7e66cb67d20c3a5e9d101",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -657,7 +657,7 @@
             "dist": {
                 "type": "path",
                 "url": "../proxyma/packages/core",
-                "reference": "cb4985e1996c32bcec9cfa3f865e0896e04b59fe"
+                "reference": "3c497b73bdb2b32e46b5d72caf659a2722e8b40a"
             },
             "require": {
                 "axiomasoft/packman": "^0.1.2",
@@ -675,7 +675,7 @@
                 "illuminate/encryption": "^13.0",
                 "illuminate/events": "^13.0",
                 "illuminate/support": "^13.0",
-                "php": ">=8.4 <8.7",
+                "php": ">=8.5 <8.7",
                 "psr/log": "^3.0",
                 "symfony/http-foundation": "^7.4 || ^8.0",
                 "symfony/process": "^7.4 || ^8.0"
@@ -726,8 +726,8 @@
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../tariffler/packages/core",
-                "reference": "c80deb976171d47b55a43041bb8dfc600881bff4"
+                "url": "../tariffler/php/core",
+                "reference": "e62e23fb526cf2744924931318db427c04d6e381"
             },
             "require": {
                 "axiomasoft/packman": "^0.1.2",
@@ -737,7 +737,7 @@
                 "illuminate/contracts": "^12.0 || ^13.0",
                 "illuminate/database": "^12.0 || ^13.0",
                 "illuminate/support": "^12.0 || ^13.0",
-                "php": ">=8.4 <8.7"
+                "php": ">=8.5 <8.7"
             },
             "suggest": {
                 "axiomasoft/packman-schema": "Optional Packman schema set governance (^0.1.2).",
@@ -771,8 +771,8 @@
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../tariffler/packages/quotas",
-                "reference": "6c23298d5dcd5fc5f58f3be5d665dddeff244681"
+                "url": "../tariffler/php/quotas",
+                "reference": "6a86fa3d3fa12e62b87e1a2ff9f62530fd3538f2"
             },
             "require": {
                 "axiomasoft/packman": "^0.1.2",
@@ -781,7 +781,7 @@
                 "ext-bcmath": "*",
                 "illuminate/database": "^12.0 || ^13.0",
                 "illuminate/support": "^12.0 || ^13.0",
-                "php": ">=8.4 <8.7"
+                "php": ">=8.5 <8.7"
             },
             "suggest": {
                 "axiomasoft/packman-schema": "Optional Packman schema set governance (^0.1.2)."
@@ -14207,5 +14207,5 @@
         "php": ">=8.5 <8.7"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.11.0"
 }

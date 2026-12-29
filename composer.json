@@ -48,7 +48,7 @@
         },
         {
             "type": "path",
-            "url": "../tariffler/packages/*",
+            "url": "../tariffler/php/*",
             "options": {
                 "reference": "config",
                 "symlink": true,
